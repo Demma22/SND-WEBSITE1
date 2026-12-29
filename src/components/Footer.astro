@@ -1,3 +1,7 @@
+---
+interface Props { homepage?: boolean }
+const { homepage = false } = Astro.props;
+---
 <footer class="footer">
   <div class="container footer-inner">
     <div class="footer-brand">
@@ -8,7 +12,7 @@
       <a href="/#work">The Craft</a>
       <a href="/#studio">About</a>
       <a href="/products">Products</a>
-      <a href="/community">Join the community</a>
+      {!homepage && <a href="/community">Join the community</a>}
     </div>
     <div class="footer-col">
       <h4>Art</h4>
@@ -17,7 +21,7 @@
       <a href="/prints">Prints</a>
       <a href="/commissions">Commissions</a>
     </div>
-    <div class="footer-col">
+    <div class="footer-col" id={homepage ? 'contact' : undefined}>
       <h4>Contact</h4>
       <a href="mailto:sndstudio.ug@gmail.com">sndstudio.ug@gmail.com</a>
       <a href="tel:+256742072661">+256 742 072 661</a>
