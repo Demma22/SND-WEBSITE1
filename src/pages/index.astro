@@ -434,7 +434,24 @@ const recentCols = Math.min(Math.max(recent.length, 2), 4) as 2 | 3 | 4;
   .work-card:hover .work-card-cta .arrow { transform: translateX(4px); }
 
   /* ── RECENT CREATIONS ── */
-  .recent :global(.art-grid:has(> .art-card:only-child)) { grid-template-columns: minmax(0, 520px); justify-content: center; }
+  .recent :global(.art-grid) {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - 84px) / 4);
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding-block: 6px 18px;
+  }
+  .recent :global(.art-grid--3) { grid-auto-columns: calc((100% - 56px) / 3); }
+  .recent :global(.art-grid--2) { grid-auto-columns: calc((100% - 28px) / 2); }
+  .recent :global(.art-card) { min-width: 0; scroll-snap-align: start; }
+  @media (max-width: 960px) {
+    .recent :global(.art-grid) { grid-auto-columns: calc((100% - 20px) / 2); column-gap: 20px; }
+  }
+  @media (max-width: 600px) {
+    .recent :global(.art-grid) { grid-auto-columns: 82%; column-gap: 16px; }
+  }
+  .recent :global(.art-grid:has(> .art-card:only-child)) { grid-auto-columns: min(100%, 520px); justify-content: center; }
   .recent { padding: 0 0 100px; }
   .recent-head {
     display: flex; align-items: flex-end; justify-content: space-between;

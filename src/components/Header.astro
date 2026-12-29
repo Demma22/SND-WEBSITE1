@@ -5,6 +5,8 @@
 //              otherwise they point back to the home page (/#work).
 //   active   : label of the current section to highlight (e.g. "Journal").
 import CurrencySelect from './CurrencySelect.astro';
+import InstagramIcon from './InstagramIcon.astro';
+import { INSTAGRAM_ART } from '../lib/site';
 
 interface Props {
   homepage?: boolean;
@@ -56,7 +58,11 @@ const resolve = (item: { anchor?: string; href?: string }) =>
         </svg>
         <span class="cart-count" id="cartCount" hidden>0</span>
       </button>
-      <a href="/community" class="btn btn--dark btn--small">Join community</a>
+      {/* <a href="/community" class="btn btn--dark btn--small">Join community</a> */}
+      <a href={INSTAGRAM_ART} class="btn btn--dark nav-instagram" target="_blank"
+         rel="noopener noreferrer" aria-label="Follow @ss_demma on Instagram">
+        <InstagramIcon />
+      </a>
       <button class="nav-toggle" id="navToggle" aria-label="Open menu" aria-expanded="false" aria-controls="mobileNav">
         <span></span><span></span><span></span>
       </button>
@@ -69,6 +75,14 @@ const resolve = (item: { anchor?: string; href?: string }) =>
     <a href={resolve(item)} aria-current={item.label === active ? 'page' : undefined}>{item.label}</a>
   ))}
 </nav>
+
+<style>
+  .nav-actions .nav-instagram { padding: 10px; }
+  .nav-instagram :global(svg) { width: 18px; height: 18px; }
+  @media (max-width: 380px) {
+    .nav-actions { gap: 6px; }
+  }
+</style>
 
 <script>
   /* This module runs ONCE per hard load; with the ClientRouter, page bodies
