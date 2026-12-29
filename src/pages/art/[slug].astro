@@ -1,4 +1,5 @@
 ---
+import InstagramLink from '../../components/InstagramLink.astro';
 import { getCollection } from 'astro:content';
 import { Image, getImage } from 'astro:assets';
 import BaseLayout from '../../layouts/BaseLayout.astro';
@@ -23,7 +24,7 @@ export async function getStaticPaths() {
 
 interface Props { piece: Artwork }
 const { piece } = Astro.props;
-const { title, year, medium, width, height, kind, status, edition, cover, gallery, collection } =
+const { title, year, medium, width, height, kind, status, edition, cover, instagram, collection } =
   piece.data;
 
 const rates = await getRates();
@@ -140,24 +141,7 @@ const structuredData = {
         {!sellable && <span class="piece-badge">{STATUS_LABELS[status]}</span>}
       </figure>
 
-      {gallery.length > 0 && (
-        <div class="piece-thumbs" style={`grid-template-columns: repeat(${Math.min(gallery.length, 4)}, 1fr)`}>
-          {gallery.map((img, i) => (
-            <figure>
-              <Image
-                src={img.src}
-                width={img.width}
-                height={img.height}
-                alt={`${title} — detail ${i + 1}`}
-                widths={[300, 500]}
-                sizes="25vw"
-                loading="lazy"
-                decoding="async"
-              />
-            </figure>
-          ))}
-        </div>
-      )}
+      <InstagramLink href={instagram} />
     </div>
 
     <!-- ── DETAILS ── -->
@@ -250,24 +234,6 @@ const structuredData = {
     color: var(--white); background: var(--black);
     padding: 5px 11px; border-radius: var(--r);
   }
-  /* The aspect ratio lives on the <figure>, never on the <img>.
-     Astro's <Image> emits width/height attributes; those presentational hints
-     make the image's height definite, which silently cancels an aspect-ratio
-     set on the img itself — the image then renders at its full intrinsic
-     height inside a narrow column and object-fit crops it to a sliver. */
-  .piece-thumbs { display: grid; gap: 10px; margin-top: 10px; }
-  .piece-thumbs figure {
-    margin: 0; aspect-ratio: 4/5; overflow: hidden;
-    background: var(--gray-50);
-    border: 1px solid var(--gray-200); border-radius: var(--r);
-  }
-  .piece-thumbs img {
-    width: 100%; height: 100%;
-    /* contain, not cover — these show the piece in a room; cropping them
-       throws away the context that makes them worth including */
-    object-fit: contain;
-  }
-
   /* ── Info column ── */
   .piece-info { position: sticky; top: calc(var(--header-h) + 24px); }
   .piece-status {

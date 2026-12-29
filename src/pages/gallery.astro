@@ -1,11 +1,12 @@
 ---
+import InstagramLink from '../components/InstagramLink.astro';
 /**
  * Gallery — a contact sheet, not a listing.
  *
  * Deliberately NOT built on ArtCollection/ArtGrid like /originals and
  * /prints: those pages sell things, so their tiles carry a category, a title,
  * a price and a link to a detail page. These are sketchbook pages kept in the
- * studio — photographs and nothing else. No captions, no counts, no links.
+ * studio — photographs with optional Instagram links.
  *
  * Which is why the archive pieces get no /art/<slug> page at all; see the
  * filter in art/[slug].astro.
@@ -53,18 +54,21 @@ const { singles, collections } = groupByCollection(pieces);
     {singles.length > 0 && (
       <div class="photo-grid">
         {singles.map((piece, i) => (
-          <figure class="photo reveal">
-            <Image
-              src={piece.data.cover.src}
-              width={piece.data.cover.width}
-              height={piece.data.cover.height}
-              alt={`${piece.data.medium}, ${piece.data.year}`}
-              widths={[400, 600, 900]}
-              sizes="(max-width: 700px) 50vw, 33vw"
-              loading={i < 3 ? 'eager' : 'lazy'}
-              decoding="async"
-            />
-          </figure>
+          <div class="reveal">
+            <figure class="photo">
+              <Image
+                src={piece.data.cover.src}
+                width={piece.data.cover.width}
+                height={piece.data.cover.height}
+                alt={`${piece.data.medium}, ${piece.data.year}`}
+                widths={[400, 600, 900]}
+                sizes="(max-width: 700px) 50vw, 33vw"
+                loading={i < 3 ? 'eager' : 'lazy'}
+                decoding="async"
+              />
+            </figure>
+            <InstagramLink href={piece.data.instagram} />
+          </div>
         ))}
       </div>
     )}
@@ -74,18 +78,21 @@ const { singles, collections } = groupByCollection(pieces);
         <h2 class="volume-title reveal">{volume.name}</h2>
         <div class="photo-grid">
           {volume.items.map((piece, i) => (
-            <figure class="photo reveal">
-              <Image
-                src={piece.data.cover.src}
-                width={piece.data.cover.width}
-                height={piece.data.cover.height}
-                alt={`${piece.data.medium}, ${piece.data.year}`}
-                widths={[400, 600, 900]}
-                sizes="(max-width: 700px) 50vw, 33vw"
-                loading={v === 0 && i < 3 ? 'eager' : 'lazy'}
-                decoding="async"
-              />
-            </figure>
+            <div class="reveal">
+              <figure class="photo">
+                <Image
+                  src={piece.data.cover.src}
+                  width={piece.data.cover.width}
+                  height={piece.data.cover.height}
+                  alt={`${piece.data.medium}, ${piece.data.year}`}
+                  widths={[400, 600, 900]}
+                  sizes="(max-width: 700px) 50vw, 33vw"
+                  loading={v === 0 && i < 3 ? 'eager' : 'lazy'}
+                  decoding="async"
+                />
+              </figure>
+              <InstagramLink href={piece.data.instagram} />
+            </div>
           ))}
         </div>
       </section>

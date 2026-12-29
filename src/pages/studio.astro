@@ -1,4 +1,5 @@
 ---
+import InstagramIcon from '../components/InstagramIcon.astro';
 /**
  * Studio — the private dashboard.
  *
@@ -93,15 +94,14 @@ import '../styles/app.css';
       <label class="field">
         <span>Photo</span>
         <input type="file" name="cover" accept="image/*" />
-        <small>Shot square works best. Resized to 2000px and converted to WebP before upload.</small>
+        <small>For Originals, use a 4:5 portrait photo. Resized to 2000px and converted to WebP before upload.</small>
       </label>
       <div id="coverPreview" class="preview"></div>
 
       <label class="field">
-        <span>More views <em>(optional)</em></span>
-        <input type="file" name="extras" accept="image/*" multiple />
+        <span><InstagramIcon /> View on Instagram <em>(optional)</em></span>
+        <input type="url" name="instagram" placeholder="https://www.instagram.com/p/…" />
       </label>
-      <div id="extrasPreview" class="preview preview--row"></div>
 
       <div class="row">
         <label class="field"><span>Title</span><input name="title" required /></label>
@@ -196,6 +196,7 @@ import '../styles/app.css';
 </dialog>
 
 <script>
+  import { readInstagram, withInstagram } from '../lib/instagram';
   import { browserClient } from '../lib/supabase';
 
   const db = browserClient();
@@ -349,8 +350,6 @@ import '../styles/app.css';
     $('#sheetTitle').textContent = piece ? piece.title : 'New piece';
     $('#del').hidden = !piece;
     $('#coverPreview').innerHTML = piece ? `<img src="${piece.cover_url}" alt="" />` : '';
-    $('#extrasPreview').innerHTML = (piece?.gallery ?? [])
-      .map((g: any) => `<img src="${g.url}" alt="" />`).join('');
     say('#formMsg', '');
 
     if (piece) {
@@ -361,6 +360,7 @@ import '../styles/app.css';
       (form.elements.namedItem('dest') as RadioNodeList).value = destOf(piece);
       set('title', piece.title); set('year', piece.year); set('medium', piece.medium);
       set('width', piece.width); set('height', piece.height); set('slug', piece.slug);
+      set('instagram', readInstagram(piece.gallery) ?? '');
       set('sortOrder', piece.sort_order); set('paymentLink', piece.payment_link);
       set('editionSize', piece.edition_size); set('editionNumber', piece.edition_number);
       if (destOf(piece) === 'gallery') set('volume', piece.collection);
@@ -389,17 +389,14 @@ import '../styles/app.css';
       const dest = String(f.get('dest'));
       const slug = slugify(String(f.get('slug') || f.get('title')));
       const existing = pieces.find((p) => p.slug === editing);
+      if (editing !== null && !existing) throw new Error('This piece is no longer available. Refresh the dashboard.');
 
+      const gallery = withInstagram(existing?.gallery ?? [], String(f.get('instagram') ?? ''));
       const coverFile = (f.get('cover') as File);
       if (!existing && (!coverFile || !coverFile.size)) throw new Error('A photo is required.');
 
-      say('#formMsg', 'Uploading…');
+      if (coverFile?.size) say('#formMsg', 'Uploading…');
       const cover = coverFile?.size ? await upload(slug, coverFile) : null;
-
-      const extras = form.elements.namedItem('extras') as HTMLInputElement;
-      const gallery = extras.files?.length
-        ? await Promise.all([...extras.files].map((file) => upload(slug, file)))
-        : existing?.gallery ?? [];
 
       const price = f.get('price') ? Number(f.get('price')) : null;
       const usd = dest !== 'gallery' && price && f.get('currency') === 'USD';
@@ -430,7 +427,10 @@ import '../styles/app.css';
       };
 
       say('#formMsg', 'Saving…');
-      const { error } = await db.from('pieces').upsert(row, { onConflict: 'slug' });
+      // Updates leave the stored cover untouched unless a replacement was uploaded.
+      const table = db.from('pieces');
+      const save = existing ? table.update(row).eq('id', existing.id) : table.insert(row);
+      const { error } = await save.select('id').single();
       if (error) throw new Error(error.message);
 
       editor.close();

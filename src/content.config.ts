@@ -1,3 +1,4 @@
+import { readInstagram } from './lib/instagram';
 import { defineCollection, z } from 'astro:content';
 import type { Loader } from 'astro/loaders';
 import { serverClient } from './lib/supabase';
@@ -41,7 +42,7 @@ interface PieceRow {
   cover_url: string;
   cover_width: number;
   cover_height: number;
-  gallery: { url: string; width: number; height: number }[] | null;
+  gallery: { type?: string; url: string }[] | null;
   payment_link: string | null;
   framed: boolean;
   featured: boolean;
@@ -69,7 +70,7 @@ const toArtwork = (r: PieceRow) => ({
     ? { size: r.edition_size, number: r.edition_number ?? undefined }
     : undefined,
   cover: { src: r.cover_url, width: r.cover_width, height: r.cover_height },
-  gallery: (r.gallery ?? []).map((g) => ({ src: g.url, width: g.width, height: g.height })),
+  instagram: readInstagram(r.gallery),
   paymentLink: r.payment_link ?? undefined,
   framed: r.framed,
   featured: r.featured,
@@ -135,7 +136,7 @@ const artworks = defineCollection({
       .optional(),
 
     cover: remoteImage,
-    gallery: z.array(remoteImage).default([]),
+    instagram: z.string().url().optional(),
 
     paymentLink: z.string().url().optional(),
     framed: z.boolean().default(false),

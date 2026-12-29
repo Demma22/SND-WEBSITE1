@@ -1,0 +1,17 @@
+---
+import InstagramIcon from './InstagramIcon.astro';
+interface Props { href?: string }
+const { href } = Astro.props;
+---
+{href && (
+  <a href={href} target="_blank" rel="noopener noreferrer">
+    <InstagramIcon /> View on Instagram
+  </a>
+)}
+<style>
+  a {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 12px 0; color: inherit; font-size: 0.8rem;
+  }
+  a:hover, a:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+</style>
