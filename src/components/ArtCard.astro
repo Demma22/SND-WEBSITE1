@@ -44,7 +44,7 @@ const category = kind === 'print'
   : 'Original';
 ---
 
-<div class="art-card reveal" data-status={status}>
+<div class="art-card reveal" data-kind={kind} data-status={status}>
   <a href={`/art/${piece.id}`} class="art-card-link">
     <div class="art-card-img">
       <Image
