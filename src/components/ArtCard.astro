@@ -39,13 +39,13 @@ const statusLabel = STATUS_LABELS[status];
 const sellable = status === 'available' || status === 'reserved';
 const buyable = status === 'available' && !!price;
 
-const category = kind === 'print'
+const category = status === 'not-for-sale' ? 'Gallery' : kind === 'print'
   ? (edition ? `Print · edition of ${edition.size}` : 'Print')
   : 'Original';
 ---
 
 <div class="art-card reveal" data-kind={kind} data-status={status}>
-  <a href={`/art/${piece.id}`} class="art-card-link">
+  <a href={status === 'not-for-sale' ? `/gallery#${piece.id}` : `/art/${piece.id}`} class="art-card-link">
     <div class="art-card-img">
       <Image
         src={cover.src}

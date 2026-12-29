@@ -1,14 +1,4 @@
 ---
-/**
- * What a visitor can actually do about a piece, which depends on its status.
- *
- * The primary path is an enquiry — a prefilled WhatsApp message carrying the
- * piece's title, size and price. That lands on the phone directly, so it
- * doubles as the order notification until a real checkout exists.
- *
- * "Buy now" appears only for pieces that have a `paymentLink` in their
- * frontmatter, so payment can be switched on one artwork at a time.
- */
 import type { CollectionEntry } from 'astro:content';
 import { whatsappLink, mailtoLink } from '../lib/site';
 import { formatMoney, resolvePrice, BASE_CURRENCY, type Rates } from '../lib/money';
@@ -19,7 +9,7 @@ interface Props {
 }
 
 const { piece, rates } = Astro.props;
-const { title, medium, width, height, status, paymentLink } = piece.data;
+const { title, medium, width, height, status } = piece.data;
 const price = resolvePrice(piece.data, rates);
 
 /* Quote the piece in the currency it was authored in — that is the figure the
@@ -43,34 +33,27 @@ const waitlist = whatsappLink(
 
 <div class="enquire">
   {status === 'available' && (
-    <>
-      <div class="enquire-actions">
-        {paymentLink && (
-          <a href={paymentLink} class="btn btn--dark" target="_blank" rel="noopener">
-            Buy now <span class="arrow">&#8594;</span>
+    <div class="enquire-actions">
+      {price ? (
+        <button
+          type="button"
+          class="btn btn--dark"
+          data-add-to-cart
+          data-id={piece.id}
+          data-title={title}
+          data-usd={price.usd}
+          data-ugx={price.authored.UGX}
+          data-max={piece.data.kind === 'original' ? 1 : undefined}
+        >Add to cart</button>
+      ) : (
+        <>
+          <a href={enquiry} class="btn btn--ghost" target="_blank" rel="noopener">
+            Enquire on WhatsApp <span class="arrow">&#8594;</span>
           </a>
-        )}
-        {price && (
-          <button
-            type="button"
-            class:list={['btn', paymentLink ? 'btn--ghost-dark' : 'btn--dark']}
-            data-add-to-cart
-            data-id={piece.id}
-            data-title={title}
-            data-usd={price.usd}
-            data-ugx={price.authored.UGX}
-            data-max={piece.data.kind === 'original' ? 1 : undefined}
-          >Add to cart</button>
-        )}
-        <a href={enquiry} class="btn btn--ghost" target="_blank" rel="noopener">
-          Enquire on WhatsApp <span class="arrow">&#8594;</span>
-        </a>
-        <a href={enquiryMail} class="btn btn--ghost">Email instead</a>
-      </div>
-      <p class="enquire-note">
-        {paymentLink ? 'Secure checkout.' : 'Enquiries are answered personally, usually the same day.'}
-      </p>
-    </>
+          <a href={enquiryMail} class="btn btn--ghost">Email instead</a>
+        </>
+      )}
+    </div>
   )}
 
   {status === 'reserved' && (

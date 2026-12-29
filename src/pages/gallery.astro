@@ -54,7 +54,7 @@ const { singles, collections } = groupByCollection(pieces);
     {singles.length > 0 && (
       <div class="photo-grid">
         {singles.map((piece, i) => (
-          <div class="reveal">
+          <div class="reveal" id={piece.id}>
             <figure class="photo">
               <Image
                 src={piece.data.cover.src}
@@ -73,12 +73,14 @@ const { singles, collections } = groupByCollection(pieces);
       </div>
     )}
 
-    {collections.map((volume, v) => (
-      <section class="volume">
-        <h2 class="volume-title reveal">{volume.name}</h2>
+    {collections.map((volume) => (
+      <details class="volume">
+        <summary>
+          <h2 class="volume-title">{volume.name}</h2>
+        </summary>
         <div class="photo-grid">
-          {volume.items.map((piece, i) => (
-            <div class="reveal">
+          {volume.items.map((piece) => (
+            <div class="reveal" id={piece.id}>
               <figure class="photo">
                 <Image
                   src={piece.data.cover.src}
@@ -87,7 +89,7 @@ const { singles, collections } = groupByCollection(pieces);
                   alt={`${piece.data.medium}, ${piece.data.year}`}
                   widths={[400, 600, 900]}
                   sizes="(max-width: 700px) 50vw, 33vw"
-                  loading={v === 0 && i < 3 ? 'eager' : 'lazy'}
+                  loading="lazy"
                   decoding="async"
                 />
               </figure>
@@ -95,7 +97,7 @@ const { singles, collections } = groupByCollection(pieces);
             </div>
           ))}
         </div>
-      </section>
+      </details>
     ))}
 
   </div>
@@ -107,37 +109,61 @@ const { singles, collections } = groupByCollection(pieces);
 
 </BaseLayout>
 
-<style>
-  .gallery { padding: 56px 0 100px; }
-
-  .volume + .volume { margin-top: 64px; }
-  .volume-title {
-    font-size: 1.25rem; font-weight: 500; letter-spacing: -0.025em; line-height: 1.2;
-    padding-bottom: 14px; margin-bottom: 28px;
-    border-bottom: 1px solid var(--gray-200);
+<script>
+  function showLinkedPhoto() {
+    const photo = document.querySelector('.gallery .photo-grid > :target');
+    const volume = photo?.closest('details');
+    if (photo && volume && !volume.open) {
+      volume.open = true;
+      photo.scrollIntoView({ block: 'start' });
+    }
   }
+  document.addEventListener('astro:page-load', showLinkedPhoto);
+  window.addEventListener('hashchange', showLinkedPhoto);
+</script>
 
-  /* Three across, square cells. Every photo in here is shot square, so
-     `contain` crops nothing and the white letterbox is invisible against the
-     white page. Equal gaps — unlike .art-grid, there is no caption below a
-     tile to account for. */
+<style>
+  .page-hero { padding-bottom: 16px; }
+  .page-hero .hero-title { margin-bottom: 0; }
+  .gallery { padding: 0 0 100px; }
+
+  .photo-grid + .volume { margin-top: 40px; }
+  .volume { border-bottom: 1px solid var(--gray-200); }
+  .volume summary {
+    display: block; cursor: pointer; list-style: none; padding: 20px 0;
+  }
+  .volume summary::-webkit-details-marker { display: none; }
+  .volume-title {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 1.25rem; font-weight: 500; letter-spacing: -0.025em; line-height: 1.2;
+    margin: 0;
+  }
+  .volume-title::after {
+    content: ''; width: 9px; height: 9px; margin-right: 6px;
+    border-right: 1.5px solid; border-bottom: 1.5px solid;
+    transform: rotate(45deg) translate(-2px, -2px);
+  }
+  .volume[open] .volume-title::after { transform: rotate(225deg) translate(-2px, -2px); }
+  .volume .photo-grid { padding: 8px 0 32px; }
+
   .photo-grid {
     display: grid; grid-template-columns: repeat(3, 1fr);
     gap: 28px;
   }
+  .photo-grid > [id] { scroll-margin-top: calc(var(--header-h) + 16px); }
   .photo {
-    margin: 0; aspect-ratio: 1; overflow: hidden;
+    margin: 0; aspect-ratio: 3 / 4; overflow: hidden;
+    display: flex; align-items: center;
     background: var(--white);
-    display: grid; place-items: center;
   }
-  .photo img { width: 100%; height: 100%; object-fit: contain; }
+  /* Match the square canvas around the older sketchbook photos. */
+  .photo img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; }
 
   @media (max-width: 900px) {
     .photo-grid { gap: 20px; }
   }
   @media (max-width: 700px) {
-    .gallery { padding: 40px 0 72px; }
+    .gallery { padding-bottom: 72px; }
     .photo-grid { grid-template-columns: repeat(2, 1fr); gap: 14px; }
-    .volume + .volume { margin-top: 48px; }
   }
 </style>
