@@ -47,6 +47,7 @@ interface PieceRow {
   framed: boolean;
   featured: boolean;
   sort_order: number;
+  created_at: string;
 }
 
 /* Postgres `numeric` arrives as a string, so every one of these goes through
@@ -75,6 +76,7 @@ const toArtwork = (r: PieceRow) => ({
   framed: r.framed,
   featured: r.featured,
   order: r.sort_order,
+  createdAt: r.created_at,
 });
 
 function piecesLoader(): Loader {
@@ -144,6 +146,7 @@ const artworks = defineCollection({
 
     /** Manual ordering within a listing; higher sorts first. */
     order: z.number().default(0),
+    createdAt: z.string().datetime({ offset: true }),
   }),
 });
 
