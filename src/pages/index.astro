@@ -820,24 +820,37 @@ const sections = [
     const hero = gallery.closest('.hero');
     let timer;
     let visible = false;
-    let hintStarted = false;
+    let browsed = false;
+    let lastInput = -Infinity;
     let hint;
+    let hintTimer;
 
-    async function hintScroll() {
-      if (hintStarted || reducedMotion.matches) return;
-      hintStarted = true;
-      const image = $('img', slides[0]);
-      try { await image.decode(); } catch { return; }
-      if (!visible || document.hidden || signal.aborted || current !== 0 || reducedMotion.matches) return;
-      const shift = horizontal.matches ? 'translateX(-24px)' : 'translateY(-32px)';
-      hint = image.animate([
-        { transform: 'none', easing: 'ease-in-out' },
-        { transform: shift, offset: 0.45, easing: 'ease-in-out' },
-        { transform: 'none' },
-      ], { delay: 950, duration: 1100 });
+    function scheduleHint() {
+      clearTimeout(hintTimer);
+      hint?.cancel();
+      if (browsed || !visible || document.hidden || reducedMotion.matches || signal.aborted) return;
+      hintTimer = setTimeout(() => {
+        const image = $('img', slides[current]);
+        const shift = horizontal.matches ? 'translateX(-24px)' : 'translateY(-32px)';
+        // Hold still between nudges, including while the image loads.
+        hint = image.animate([
+          { transform: 'none', easing: 'ease-in-out' },
+          { transform: shift, offset: 0.1, easing: 'ease-in-out' },
+          { transform: 'none', offset: 0.22 },
+          { transform: 'none' },
+        ], { duration: 5000, iterations: Infinity });
+      }, 950);
+    }
+
+    // Only count a scroll following visitor input, not an automatic advance.
+    for (const event of ['wheel', 'touchmove', 'keydown']) {
+      gallery.addEventListener(event, () => {
+        lastInput = performance.now();
+      }, { passive: true, signal });
     }
 
     function moveTo(index, behavior) {
+      lastInput = -Infinity;
       const offset = index * slideStep();
       gallery.scrollTo({
         left: horizontal.matches ? offset : 0,
@@ -848,6 +861,7 @@ const sections = [
 
     function scheduleAdvance() {
       clearTimeout(timer);
+      scheduleHint();
       if (!visible || document.hidden || reducedMotion.matches || signal.aborted) return;
       timer = setTimeout(() => {
         if (!hero.querySelector(':focus-visible') && !hero.matches(':active') && $('#panel').inert) {
@@ -861,23 +875,19 @@ const sections = [
 
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry.intersectionRatio >= 0.5;
-      if (visible) hintScroll();
-      else hint?.cancel();
       scheduleAdvance();
     }, { threshold: 0.5 });
     observer.observe(gallery);
     signal.addEventListener('abort', () => {
       clearTimeout(timer);
+      clearTimeout(hintTimer);
       hint?.cancel();
       observer.disconnect();
     }, { once: true });
     document.addEventListener('visibilitychange', scheduleAdvance, { signal });
-    reducedMotion.addEventListener('change', () => {
-      hint?.cancel();
-      scheduleAdvance();
-    }, { signal });
+    reducedMotion.addEventListener('change', scheduleAdvance, { signal });
     gallery.addEventListener('scroll', () => {
-      hint?.cancel();
+      if (performance.now() - lastInput < 1000) browsed = true;
       syncArtwork();
       scheduleAdvance();
     }, { passive: true, signal });
