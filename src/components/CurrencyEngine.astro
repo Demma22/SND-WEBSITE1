@@ -8,7 +8,7 @@
  * price of its own (so no selector) but still lists related work with prices,
  * and those must honour the currency the visitor already chose.
  *
- * Any element marked `data-usd="180"` is converted. The default currency is
+ * Any price label marked `data-usd="180"` is converted. The default currency is
  * already rendered server-side, so this only ever rewrites an existing,
  * correct price — first paint and no-JS visitors are unaffected.
  */
@@ -107,7 +107,7 @@ const payload = {
 
   function apply(code: string) {
     if (!payload) return;
-    document.querySelectorAll<HTMLElement>('[data-usd]').forEach((el) => {
+    document.querySelectorAll<HTMLElement>('.price[data-usd]').forEach((el) => {
       const usd = Number(el.dataset.usd);
       if (!Number.isFinite(usd)) return;
       /* The currency the price was written in wins over any conversion.
@@ -122,7 +122,27 @@ const payload = {
     broadcast(code);
   }
 
+  // Share one lookup across Astro navigations. Only explicit choices persist.
+  let lookup: Promise<string | null> | undefined;
+  let detected: string | null = null;
+  let manual: string | null = null;
+  let page = 0;
+
+  async function detectCurrency(): Promise<string | null> {
+    try {
+      const response = await fetch('/api/currency', {
+        cache: 'no-store', signal: AbortSignal.timeout(3000),
+      });
+      if (!response.ok) return null;
+      const { currency } = await response.json();
+      return typeof currency === 'string' ? currency : null;
+    } catch {
+      return null;
+    }
+  }
+
   function init() {
+    const currentPage = ++page;
     const tag = document.getElementById('sndRates');
     if (!tag?.textContent) return;
 
@@ -133,27 +153,37 @@ const payload = {
     }
 
     const known = new Set(payload.currencies.map((c) => c.code));
-    const stored = read(payload.key);
-    const code = stored && known.has(stored) ? stored : payload.fallback;
+    const { key, fallback } = payload;
+    const stored = read(key);
+    if (stored && known.has(stored)) manual = stored;
+    const selects = document.querySelectorAll<HTMLSelectElement>('select[data-currency-select]');
 
-    document.querySelectorAll<HTMLSelectElement>('select[data-currency-select]').forEach((select) => {
-      select.value = code;
-      syncFace(select);
-      select.addEventListener('change', () => {
-        write(payload!.key, select.value);
+    function display(code: string) {
+      selects.forEach((select) => {
+        select.value = code;
         syncFace(select);
-        apply(select.value);
+      });
+      apply(code);
+    }
+
+    selects.forEach((select) => {
+      select.addEventListener('change', () => {
+        manual = select.value;
+        write(key, manual);
+        display(manual);
       });
     });
 
-    // Only rewrite the DOM when the stored choice differs from what was
-    // rendered — but always announce, so dynamic pages know where to start.
-    if (code !== payload.fallback) {
-      apply(code);
-    } else {
-      document.documentElement.dataset.currency = code;
-      broadcast(code);
-    }
+    // Keep the cart usable even if the country lookup is slow or unavailable.
+    display(manual ?? detected ?? fallback);
+    if (manual || detected) return;
+
+    lookup ??= detectCurrency();
+    lookup.then((code) => {
+      if (currentPage !== page || manual || !code || !known.has(code)) return;
+      detected = code;
+      if (code !== fallback) display(code);
+    });
   }
 
   document.addEventListener('astro:page-load', init);
