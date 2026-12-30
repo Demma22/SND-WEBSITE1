@@ -79,7 +79,11 @@ import '../styles/app.css';
       <section data-uploads={section} hidden>
         <button type="button" class="btn-solid">Upload photos or videos</button>
         <input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/heic,video/mp4,video/webm" multiple hidden />
-        <p class="hint">Photos, MP4 or WebM · Up to 50 MB each. Files are public once uploaded. Publish to show them in {section === 'studio' ? 'Inside the Studio' : 'Inspiration'} and Gallery, newest first.</p>
+        <p class="hint">Photos, MP4 or WebM · Up to 50 MB each. Files are public once uploaded.
+          {section === 'studio'
+            ? ' Publish to show them in Inside the Studio and Gallery, newest first.'
+            : ' Publish to show photos in Inspiration only. Videos also appear in Gallery.'}
+        </p>
         <p class="msg" role="status"></p>
         <div class="list"></div>
       </section>

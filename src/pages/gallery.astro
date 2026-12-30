@@ -38,6 +38,7 @@ for (const item of studio) {
   media.set(item.url, { id: item.name, date: item.createdAt, url: item.url, video: item.video, alt: 'Inside the studio' });
 }
 for (const item of inspiration) {
+  if (!item.video) continue;
   media.set(item.url, { id: item.name, date: item.createdAt, url: item.url, video: item.video, alt: 'Inspiration' });
 }
 const entries = [...media.values()].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
