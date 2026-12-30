@@ -2,6 +2,7 @@
  * Shared queries over the artworks collection, so every page sorts the same
  * way instead of each one re-deriving it.
  */
+import { byCollectionOrder } from './collections';
 import { getCollection, type CollectionEntry } from 'astro:content';
 
 export type Artwork = CollectionEntry<'artworks'>;
@@ -88,4 +89,20 @@ export function groupByCollection(pieces: Artwork[]) {
   }
 
   return { singles, collections: [...groups.entries()].map(([name, items]) => ({ name, items })) };
+}
+
+
+// Build from assigned originals so empty collections never appear publicly.
+export function originalCollections(originals: Artwork[]) {
+  const groups = new Map<string, Artwork[]>();
+  for (const piece of originals) {
+    const id = piece.data.series?.id;
+    if (!id) continue;
+    if (!groups.has(id)) groups.set(id, []);
+    groups.get(id)!.push(piece);
+  }
+  return Array.from(groups.values(), items => ({
+    ...items[0].data.series!, items,
+    cover: items[0].data.series!.cover_url ?? items[0].data.cover.src,
+  })).sort(byCollectionOrder);
 }

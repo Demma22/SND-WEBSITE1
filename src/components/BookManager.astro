@@ -1,0 +1,50 @@
+<section id="bookManager" hidden>
+  <p id="bookMsg" class="msg" role="status"></p>
+  <div id="bookTools">
+    <button type="button" class="btn-ghost" id="backToBooks" hidden>← All sketchbooks</button>
+    <form id="bookNameForm">
+      <label class="field"><span>Sketchbook name</span>
+        <input id="bookName" required maxlength="120" placeholder="Sketchbook 3" />
+      </label>
+      <button type="submit" class="btn-solid" id="saveName">Create sketchbook</button>
+    </form>
+    <div id="bookList" class="list"></div>
+    <div id="pageEditor" hidden>
+      <div class="book-actions">
+        <button id="addPages" type="button" class="btn-solid">Upload pages</button>
+        <input id="pageFiles" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/avif" multiple hidden />
+        <button id="deleteBook" type="button" class="btn-ghost btn-danger">Delete sketchbook</button>
+      </div>
+      <p class="hint">Drag a page or use the arrows to change its position. Changes save automatically. Publish to update the website.</p>
+      <div id="bookPages"></div>
+    </div>
+    <details id="loosePages" hidden>
+      <summary>Pages outside sketchbooks</summary>
+      <p class="hint">These photos remain in Gallery. Open a sketchbook to add them to it.</p>
+      <div id="looseList"></div>
+    </details>
+  </div>
+</section>
+
+<style>
+  #bookNameForm, .book-actions { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; margin: 16px 0; }
+  #bookNameForm label { flex: 1 1 200px; max-width: 420px; }
+  #bookNameForm input { width: 100%; }
+  .book-actions { justify-content: space-between; }
+  #bookMsg { margin-bottom: 12px; overflow-wrap: anywhere; }
+  #bookPages, #looseList { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill,minmax(min(100%,190px),1fr)); margin: 16px 0; }
+  #bookManager :global(.page-card) { padding: 10px; background: white; border: 1px solid var(--gray-200); border-radius: var(--r); }
+  #bookManager :global(.page-card[draggable=true]) { cursor: grab; }
+  #bookManager :global(.page-card.over) { outline: 2px solid var(--black); }
+  #bookManager :global(.page-card img) { width: 100%; aspect-ratio: 3/4; object-fit: contain; }
+  #bookManager :global(.page-actions) { display: flex; justify-content: space-between; gap: 4px; align-items: center; margin: 6px 0; font-size: .8rem; }
+  #bookManager :global(.page-actions button) { padding: 8px 12px; font-size: 1rem; }
+  #bookManager :global(button:disabled) { opacity: .35; cursor: default; }
+  #loosePages summary { cursor: pointer; padding-block: 12px; }
+  @media (max-width: 560px) {
+    #bookPages, #looseList { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+    #bookManager :global(.page-actions button) { padding: 8px; }
+    #bookManager :global(.page-actions) { flex-wrap: wrap; }
+    #bookManager :global(.page-actions span) { width: 100%; text-align: center; }
+  }
+</style>

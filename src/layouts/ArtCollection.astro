@@ -24,6 +24,7 @@ interface Props {
   emptyBody?: string;
   /** Social image; defaults to the first piece in the collection. */
   image?: string;
+  singleCollection?: boolean;
 }
 
 const {
@@ -43,7 +44,7 @@ const count = pieces.length;
 const available = pieces.filter((p) => p.data.status === 'available').length;
 
 // Standalone work leads; collections follow under their own headings.
-const { singles, collections } = groupByCollection(pieces);
+const { singles, collections } = Astro.props.singleCollection ? { singles: pieces, collections: [] } : groupByCollection(pieces);
 ---
 
 <BaseLayout title={title} description={description} image={image}>
@@ -57,6 +58,7 @@ const { singles, collections } = groupByCollection(pieces);
   <div class="container page-hero-inner">
     <span class="eyebrow">{eyebrow}</span>
     <h1 class="hero-title">{heading}</h1>
+    <slot name="intro" />
   </div>
 </section>
 
@@ -77,7 +79,11 @@ const { singles, collections } = groupByCollection(pieces);
     {collections.map((group) => (
       <section class="art-collection-group">
         <div class="art-collection-head reveal">
-          <h2>{group.name}</h2>
+          <h2>
+            {group.items[0].data.series
+              ? <a href={`/collections/${group.items[0].data.series.slug}`}>{group.name} ↗</a>
+              : group.name}
+          </h2>
           <span class="art-collection-count">
             {group.items.length} {group.items.length === 1 ? 'piece' : 'pieces'}
           </span>

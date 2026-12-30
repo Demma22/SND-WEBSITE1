@@ -1,4 +1,5 @@
 ---
+import BookManager from '../components/BookManager.astro';
 import InstagramIcon from '../components/InstagramIcon.astro';
 /**
  * Studio — the private dashboard.
@@ -63,12 +64,26 @@ import '../styles/app.css';
         <button type="button" class="tab" data-filter="original">Originals</button>
         <button type="button" class="tab" data-filter="print">Prints</button>
         <button type="button" class="tab" data-filter="gallery">Gallery</button>
+        <button type="button" class="tab" data-filter="books">Sketchbooks</button>
+        <button type="button" class="tab" data-filter="collections">Collections</button>
+        <button type="button" class="tab" data-filter="studio">Inside the Studio</button>
+        <button type="button" class="tab" data-filter="inspiration">Inspiration</button>
       </div>
       <button type="button" id="new" class="btn-solid">New piece</button>
     </div>
 
     <p class="msg" id="appMsg" role="status"></p>
     <div id="list" class="list"></div>
+    <BookManager />
+    {['studio', 'inspiration'].map(section => (
+      <section data-uploads={section} hidden>
+        <button type="button" class="btn-solid">Upload photos or videos</button>
+        <input type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/heic,video/mp4,video/webm" multiple hidden />
+        <p class="hint">Photos, MP4 or WebM · Up to 50 MB each. Files are public once uploaded. Publish to show them in {section === 'studio' ? 'Inside the Studio' : 'Inspiration'} and Gallery, newest first.</p>
+        <p class="msg" role="status"></p>
+        <div class="list"></div>
+      </section>
+    ))}
   </main>
 </div>
 
@@ -119,13 +134,6 @@ import '../styles/app.css';
         <label class="field"><span>Height (cm)</span><input name="height" type="number" step="0.1" required /></label>
       </div>
 
-      <!-- Gallery only -->
-      <label class="field" data-when="gallery">
-        <span>Volume</span>
-        <input name="volume" list="volumes" placeholder="Volume 2" />
-        <datalist id="volumes"></datalist>
-      </label>
-
       <!-- For sale only -->
       <div data-when="original print">
         <div class="row">
@@ -137,7 +145,11 @@ import '../styles/app.css';
               <option value="sold">Sold</option>
             </select>
           </label>
-          <label class="field">
+          <label class="field" data-when="original" id="seriesField">
+            <span>Collection <em>(optional)</em></span>
+            <select id="seriesPicker" name="collectionId"></select>
+          </label>
+          <label class="field" data-when="print" id="legacyField">
             <span>Collection <em>(optional)</em></span>
             <input name="collection" list="collections" placeholder="Face Collection" />
             <datalist id="collections"></datalist>
@@ -195,8 +207,41 @@ import '../styles/app.css';
   </form>
 </dialog>
 
+<dialog id="seriesEditor" class="sheet">
+  <form id="seriesForm">
+    <div class="sheet-head">
+      <h2 id="seriesTitle">New collection</h2>
+      <button type="button" id="seriesClose" class="btn-ghost">Close</button>
+    </div>
+    <div class="sheet-body">
+      <label class="field"><span>Collection name</span><input name="name" required maxlength="120" /></label>
+      <label class="field">
+        <span>Cover photo <em>(optional)</em></span>
+        <input name="cover" type="file" accept="image/*" />
+        <small>Leave blank to use the first artwork. Empty collections stay off the site.</small>
+      </label>
+      <div class="preview" id="seriesPreview"></div>
+      <label id="clearCoverLabel"><input type="checkbox" name="clearCover" /> Use the first artwork instead</label>
+      <label class="field"><span>Description <em>(optional)</em></span><textarea name="description" rows="4"></textarea></label>
+      <div class="row">
+        <label class="field"><span>Year <em>(optional)</em></span><input type="number" name="year" min="1" max="9999" /></label>
+        <label class="field"><span>Display order</span><input type="number" name="order" value="0" /><small>Higher numbers appear first.</small></label>
+      </div>
+      <p class="msg" id="seriesMsg" role="status"></p>
+    </div>
+    <div class="sheet-foot">
+      <button type="button" id="seriesDelete" class="btn-ghost btn-danger">Delete</button>
+      <span class="grow"></span>
+      <button type="submit" id="seriesSave" class="btn-solid">Save collection</button>
+    </div>
+  </form>
+</dialog>
+
 <script>
+  import { byCollectionOrder, type ArtCollection } from '../lib/collections';
   import { readInstagram, withInstagram } from '../lib/instagram';
+  import { setupBookManager } from '../lib/bookManager';
+  import { setupStudioUploads } from '../lib/studioUploads';
   import { browserClient } from '../lib/supabase';
 
   const db = browserClient();
@@ -279,16 +324,167 @@ import '../styles/app.css';
   const destOf = (p: any) =>
     p.status === 'not-for-sale' ? 'gallery' : p.kind;
 
+  const seriesEditor = $<HTMLDialogElement>('#seriesEditor');
+  const seriesForm = $<HTMLFormElement>('#seriesForm');
+  const picker = $<HTMLSelectElement>('#seriesPicker');
+  let groups: ArtCollection[] = [];
+  let selectedGroup: ArtCollection | undefined;
+  let ready = false;
+  let setupMessage = '';
+
+  function fillPicker(id = '') {
+    picker.replaceChildren(new Option('No collection', ''));
+    for (const group of groups) picker.add(new Option(group.name, group.id));
+    picker.add(new Option('+ Create new collection', 'new'));
+    picker.value = id;
+  }
+
+  function showSeries(group?: ArtCollection) {
+    selectedGroup = group;
+    seriesForm.reset();
+    $('#seriesTitle').textContent = group ? 'Edit collection' : 'New collection';
+    $('#seriesDelete').hidden = !group;
+    $('#clearCoverLabel').hidden = !group?.cover_url;
+    $('#seriesPreview').replaceChildren();
+    if (group) {
+      for (const [key, value] of Object.entries({
+        name: group.name, description: group.description, year: group.year, order: group.sort_order,
+      })) (seriesForm.elements.namedItem(key) as HTMLInputElement).value = String(value ?? '');
+      if (group.cover_url) {
+        const image = new Image();
+        image.src = group.cover_url;
+        image.alt = group.name;
+        $('#seriesPreview').append(image);
+      }
+    }
+    say('#seriesMsg', '');
+    seriesEditor.showModal();
+  }
+
+  let previousId = '';
+  picker.addEventListener('change', () => {
+    if (picker.value === 'new') {
+      picker.value = previousId;
+      showSeries();
+    } else previousId = picker.value;
+  });
+  $('#seriesClose').onclick = () => seriesEditor.close();
+
+  function renderCollections() {
+    if (!ready || !groups.length) {
+      $('#list').innerHTML = '<p class="empty"></p>';
+      $('#list .empty').textContent = setupMessage || 'Create a collection, then assign Originals to it.';
+      return;
+    }
+    const rank: Record<string, number> = { available: 0, reserved: 1, sold: 2 };
+    $('#list').innerHTML = groups.map(group => {
+      const items = pieces.filter(p => p.collection_id === group.id).sort((a, b) =>
+        rank[a.status] - rank[b.status] || b.sort_order - a.sort_order ||
+        b.year - a.year || a.title.localeCompare(b.title));
+      const cover = group.cover_url ?? items[0]?.cover_url;
+      return `<button type="button" class="card" data-series="${escapeHtml(group.id)}">
+        ${cover ? `<img src="${escapeHtml(cover)}" alt="" loading="lazy" />` : ''}
+        <span class="card-body">
+          <span class="card-title">${escapeHtml(group.name)}</span>
+          <span class="card-meta">${items.length} ${items.length === 1 ? 'artwork' : 'artworks'} · Edit</span>
+        </span></button>`;
+    }).join('');
+  }
+
+  async function saveSeries(remove: boolean) {
+    const group = selectedGroup;
+    if (remove && (!group || !confirm(`Delete “${group.name}”? Its artworks will remain in Originals.`))) return;
+    const save = $<HTMLButtonElement>('#seriesSave');
+    const del = $<HTMLButtonElement>('#seriesDelete');
+    save.disabled = del.disabled = true;
+    try {
+      say('#seriesMsg', 'Saving…');
+      const table = db.from('art_collections');
+      let savedId = '';
+      if (remove && group) {
+        const result = await table.delete().eq('id', group.id).select('id').single();
+        if (result.error) throw result.error;
+      } else {
+        const f = new FormData(seriesForm);
+        const name = String(f.get('name')).trim();
+        if (!name) throw new Error('Enter a collection name.');
+        if (groups.some(g => g.id !== group?.id && g.name.toLowerCase() === name.toLowerCase()))
+          throw new Error('That collection name already exists.');
+        const base = slugify(name) || 'collection';
+        const slug = group?.slug ?? (groups.some(g => g.slug === base) ? base + '-' + crypto.randomUUID().slice(0,8) : base);
+        const file = f.get('cover') as File;
+        const values = {
+          name, slug, description: String(f.get('description')).trim() || null,
+          year: Number(f.get('year')) || null, sort_order: Number(f.get('order') || 0),
+          cover_url: file.size ? (await upload('collections/' + slug, file)).url
+            : f.has('clearCover') ? null : group?.cover_url ?? null,
+        };
+        const query = group ? table.update(values).eq('id', group.id) : table.insert(values);
+        const result = await query.select('id').single();
+        if (result.error) throw result.error;
+        savedId = result.data.id;
+      }
+      seriesEditor.close();
+      if (editor.open) previousId = savedId;
+      await refresh();
+      if (!editor.open && ready) say('#appMsg', 'Collection updated. Press Publish to update the website.');
+    } catch (err: any) {
+      say('#seriesMsg', err.message, true);
+    } finally {
+      save.disabled = del.disabled = false;
+    }
+  }
+
+  seriesForm.onsubmit = event => { event.preventDefault(); void saveSeries(false); };
+  $('#seriesDelete').onclick = () => saveSeries(true);
+
   async function refresh() {
     const { data, error } = await db.from('pieces').select('*').order('sort_order', { ascending: false });
     if (error) return say('#appMsg', error.message, true);
     pieces = data ?? [];
+    const result = await db.from('art_collections').select('*');
+    ready = !result.error;
+    setupMessage = result.error?.code === 'PGRST205'
+      ? 'Run 0003_art_collections.sql in Supabase to enable collections.'
+      : result.error?.message ?? '';
+    groups = (result.data ?? []).sort(byCollectionOrder);
+    $('#legacyField').dataset.when = ready ? 'print' : 'original print';
+    $('#seriesField').dataset.when = ready ? 'original' : '';
+    fillPicker(previousId);
     say('#appMsg', '');
     fillSuggestions();
     render();
   }
 
+  const loadLibrary = setupBookManager(db, upload);
+  const loadMedia = {
+    studio: setupStudioUploads(db, 'studio', processImage),
+    inspiration: setupStudioUploads(db, 'inspiration', processImage),
+  };
   function render() {
+    const media = filter === 'studio' || filter === 'inspiration' ? filter : null;
+    const books = filter === 'books';
+    $('#bookManager').hidden = !books;
+    $('#new').hidden = $('#list').hidden = !!media || books;
+    document.querySelectorAll<HTMLElement>('[data-uploads]').forEach(section => {
+      section.hidden = section.dataset.uploads !== media;
+      if (section.hidden) section.querySelectorAll('video').forEach(video => video.pause());
+    });
+    if (media) {
+      say('#appMsg', '');
+      void loadMedia[media]();
+      return;
+    }
+    if (books) {
+      say('#appMsg', '');
+      void loadLibrary();
+      return;
+    }
+    const creatingGroup = filter === 'collections';
+    $('#new').textContent = creatingGroup ? 'New collection' : filter === 'gallery' ? 'New gallery post' : 'New piece';
+    $<HTMLButtonElement>('#new').disabled = creatingGroup && !ready;
+    if (creatingGroup) return renderCollections();
+    const names = new Map(groups.map(g => [g.id, g.name]));
     const rows = pieces.filter((p) => filter === 'all' || destOf(p) === filter);
     $('#list').innerHTML = rows.length
       ? rows.map((p) => `
@@ -298,6 +494,7 @@ import '../styles/app.css';
             <span class="card-title">${escapeHtml(p.title)}</span>
             <span class="card-meta">
               ${destOf(p) === 'gallery' ? escapeHtml(p.collection ?? 'Gallery') : p.status}
+              ${names.has(p.collection_id) ? ' · ' + escapeHtml(names.get(p.collection_id)!) : ''}
               ${p.price_ugx ? ` · UGX ${Number(p.price_ugx).toLocaleString()}` : ''}
               ${p.price_usd ? ` · $${p.price_usd}` : ''}
             </span>
@@ -309,20 +506,18 @@ import '../styles/app.css';
   const escapeHtml = (s: string) =>
     s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
-  /** Offer what already exists, so "Volume 2" is picked rather than retyped
-   *  as "volume 2" and silently becoming a second heading on the page. */
   function fillSuggestions() {
     const put = (sel: string, values: (string | null)[]) => {
       $(sel).innerHTML = [...new Set(values.filter(Boolean))]
         .map((v) => `<option value="${escapeHtml(v as string)}"></option>`).join('');
     };
-    put('#volumes', pieces.filter((p) => p.status === 'not-for-sale').map((p) => p.collection));
     put('#collections', pieces.filter((p) => p.status !== 'not-for-sale').map((p) => p.collection));
     put('#mediums', pieces.map((p) => p.medium));
   }
 
   $('#list').addEventListener('click', (e) => {
     const card = (e.target as HTMLElement).closest('.card') as HTMLElement | null;
+    if (card?.dataset.series) return showSeries(groups.find(g => g.id === card.dataset.series));
     if (card) open(pieces.find((p) => p.slug === card.dataset.slug));
   });
 
@@ -346,6 +541,11 @@ import '../styles/app.css';
 
   function open(piece?: any) {
     form.reset();
+    if (!piece && ['original','print','gallery'].includes(filter)) {
+      (form.elements.namedItem('dest') as RadioNodeList).value = filter;
+    }
+    previousId = piece?.collection_id ?? '';
+    fillPicker(previousId);
     editing = piece?.slug ?? null;
     $('#sheetTitle').textContent = piece ? piece.title : 'New piece';
     $('#del').hidden = !piece;
@@ -363,8 +563,7 @@ import '../styles/app.css';
       set('instagram', readInstagram(piece.gallery) ?? '');
       set('sortOrder', piece.sort_order); set('paymentLink', piece.payment_link);
       set('editionSize', piece.edition_size); set('editionNumber', piece.edition_number);
-      if (destOf(piece) === 'gallery') set('volume', piece.collection);
-      else {
+      if (destOf(piece) !== 'gallery') {
         set('collection', piece.collection);
         set('status', piece.status);
         if (piece.price_ugx) { set('price', piece.price_ugx); set('currency', 'UGX'); }
@@ -377,7 +576,7 @@ import '../styles/app.css';
     editor.showModal();
   }
 
-  $('#new').addEventListener('click', () => open());
+  $('#new').addEventListener('click', () => filter === 'collections' ? showSeries() : open());
   $('#close').addEventListener('click', () => editor.close());
 
   form.addEventListener('submit', async (e) => {
@@ -409,11 +608,11 @@ import '../styles/app.css';
         medium: String(f.get('medium')),
         width: Number(f.get('width')),
         height: Number(f.get('height')),
-        // The gallery holds work that was never for sale; the site keys off
-        // not-for-sale to split the archive from the shop.
+        // Direct Gallery posts stay out of shop listings.
         kind: dest === 'print' ? 'print' : 'original',
         status: dest === 'gallery' ? 'not-for-sale' : String(f.get('status')),
-        collection: (dest === 'gallery' ? f.get('volume') : f.get('collection')) || null,
+        collection: (dest === 'gallery' ? (existing?.status === 'not-for-sale' ? existing.collection : null) : dest === 'original' && ready ? null : f.get('collection')) || null,
+        ...(ready ? { collection_id: dest === 'original' ? f.get('collectionId') || null : null } : {}),
         price_ugx: ugx ? price : null,
         price_usd: usd ? price : null,
         edition_size: dest === 'print' && f.get('editionSize') ? Number(f.get('editionSize')) : null,
@@ -445,7 +644,7 @@ import '../styles/app.css';
 
   $('#del').addEventListener('click', async () => {
     if (!editing) return;
-    if (!confirm(`Delete “${editing}”? This cannot be undone.`)) return;
+    if (!confirm(`Delete “${editing}”? This also removes it from any sketchbook. This cannot be undone.`)) return;
     const { error } = await db.from('pieces').delete().eq('slug', editing);
     if (error) return say('#formMsg', error.message, true);
     editor.close();
@@ -521,7 +720,7 @@ import '../styles/app.css';
 
   .wrap { max-width: 1100px; margin: 0 auto; padding: 28px 20px 80px; }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
-  .tabs { display: flex; gap: 2px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 2px; }
   .tab {
     font-size: 0.78rem; padding: 7px 14px; color: var(--gray-400);
     border: 1px solid transparent; border-radius: var(--r);
@@ -537,7 +736,10 @@ import '../styles/app.css';
     transition: border-color 0.15s var(--ease);
   }
   .card:hover { border-color: var(--gray-400); }
-  .card img { width: 100%; aspect-ratio: 1; object-fit: contain; background: var(--white); }
+  [data-uploads] .hint { margin: 12px 0; }
+  [data-uploads] .msg { margin-bottom: 14px; overflow-wrap: anywhere; }
+  [data-uploads] .card { justify-content: space-between; }
+  .card video, .card img { width: 100%; aspect-ratio: 1; object-fit: contain; background: var(--white); }
   .card-body { padding: 11px 13px 14px; display: flex; flex-direction: column; gap: 3px; }
   .card-title { font-size: 0.86rem; font-weight: 500; }
   .card-meta { font-size: 0.68rem; color: var(--gray-400); letter-spacing: 0.04em; }
@@ -567,13 +769,15 @@ import '../styles/app.css';
     text-transform: uppercase; color: var(--gray-400);
   }
   .field em { font-style: normal; text-transform: none; letter-spacing: 0; }
-  .field input, .field select {
+  .field input, .field select, .field textarea {
+    min-width: 0; max-width: 100%;
     font-family: inherit; font-size: 0.9rem; color: var(--black);
     padding: 9px 11px; background: var(--white);
     border: 1px solid var(--gray-200); border-radius: var(--r);
   }
   .field input:focus, .field select:focus { outline: 2px solid var(--black); outline-offset: -1px; }
   .field small, .hint { font-size: 0.7rem; color: var(--gray-400); line-height: 1.5; }
+  .field { min-width: 0; }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .checks { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; font-size: 0.84rem; }
   .checks label { display: flex; align-items: center; gap: 8px; }

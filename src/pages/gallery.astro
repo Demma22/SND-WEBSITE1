@@ -1,169 +1,96 @@
 ---
-import InstagramLink from '../components/InstagramLink.astro';
-/**
- * Gallery — a contact sheet, not a listing.
- *
- * Deliberately NOT built on ArtCollection/ArtGrid like /originals and
- * /prints: those pages sell things, so their tiles carry a category, a title,
- * a price and a link to a detail page. These are sketchbook pages kept in the
- * studio — photographs with optional Instagram links.
- *
- * Which is why the archive pieces get no /art/<slug> page at all; see the
- * filter in art/[slug].astro.
- */
 import { Image } from 'astro:assets';
+import InstagramLink from '../components/InstagramLink.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
-import { archiveArtworks, groupByCollection } from '../lib/artworks';
+import { allArtworks } from '../lib/artworks';
+import { loadBooks } from '../lib/sketchbooks';
+import { serverClient } from '../lib/supabase';
+import { studioMedia } from '../lib/studioMedia';
 
-const pieces = await archiveArtworks();
-
-/* Volume 1 / Volume 2 come from each file's `collection`. Anything without
-   one leads the page, loose, above the volumes. */
-const { singles, collections } = groupByCollection(pieces);
+const db = serverClient();
+const [pieces, library, studio, inspiration] = await Promise.all([
+  allArtworks(), loadBooks(db), studioMedia(db, 'studio'), studioMedia(db, 'inspiration'),
+]);
+type Entry = {
+  id: string; url: string; date: string; alt: string; video?: boolean;
+  width?: number; height?: number; instagram?: string; href?: string;
+};
+const media = new Map<string, Entry>();
+for (const {id, data} of pieces) {
+  media.set(data.cover.src, {
+    id, url: data.cover.src, date: data.createdAt, width: data.cover.width, height: data.cover.height,
+    alt: data.title, instagram: data.instagram,
+    href: data.status === 'not-for-sale' ? undefined : `/art/${id}`,
+  });
+}
+// Migrated photos are already included above with their Instagram links.
+for (const page of library?.pages ?? []) {
+  if (page.piece_id || media.has(page.url)) continue;
+  const book = library?.books.find(b => b.id === page.book_id);
+  media.set(page.url, {
+    id: page.id, date: page.created_at, url: page.url, width: page.width, height: page.height,
+    alt: book ? `${book.name}, page ${page.position}` : page.title,
+  });
+}
+for (const item of studio) {
+  media.set(item.url, { id: item.name, date: item.createdAt, url: item.url, video: item.video, alt: 'Inside the studio' });
+}
+for (const item of inspiration) {
+  media.set(item.url, { id: item.name, date: item.createdAt, url: item.url, video: item.video, alt: 'Inspiration' });
+}
+const entries = [...media.values()].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
 ---
-
-<BaseLayout
-  title="Gallery — Art Work | SND"
-  description="Pages from the sketchbook — drawings by Demma Ssendagire, kept in the studio."
->
-
-<Header active="Gallery" />
-
-<main id="main" tabindex="-1">
-
-<section class="page-hero">
-  <div class="hero-bg"></div>
-  <div class="container page-hero-inner">
-    <span class="eyebrow">The sketchbook</span>
-    <h1 class="hero-title">Gallery.</h1>
-  </div>
-</section>
-
-<section class="gallery">
-  <div class="container">
-
-    {pieces.length === 0 && (
-      <div class="art-empty reveal">
-        <h3>Nothing hung yet.</h3>
-        <p>Pages go up as the sketchbook fills.</p>
+<BaseLayout title="Gallery — SND" description="Originals, prints, sketchbook pages, photos and videos from the studio.">
+  <Header active="Gallery" />
+  <main id="main" tabindex="-1">
+    <section class="page-hero">
+      <div class="hero-bg"></div>
+      <div class="container page-hero-inner">
+        <span class="eyebrow">From the studio</span>
+        <h1 class="hero-title">Gallery.</h1>
       </div>
-    )}
-
-    {singles.length > 0 && (
+    </section>
+    <section class="gallery container">
+      {!entries.length && <p>Nothing here yet.</p>}
       <div class="photo-grid">
-        {singles.map((piece, i) => (
-          <div class="reveal" id={piece.id}>
-            <figure class="photo">
-              <Image
-                src={piece.data.cover.src}
-                width={piece.data.cover.width}
-                height={piece.data.cover.height}
-                alt={`${piece.data.medium}, ${piece.data.year}`}
-                widths={[400, 600, 900]}
-                sizes="(max-width: 700px) 50vw, 33vw"
-                loading={i < 3 ? 'eager' : 'lazy'}
-                decoding="async"
-              />
-            </figure>
-            <InstagramLink href={piece.data.instagram} />
-          </div>
-        ))}
-      </div>
-    )}
-
-    {collections.map((volume) => (
-      <details class="volume">
-        <summary>
-          <h2 class="volume-title">{volume.name}</h2>
-        </summary>
-        <div class="photo-grid">
-          {volume.items.map((piece) => (
-            <div class="reveal" id={piece.id}>
-              <figure class="photo">
-                <Image
-                  src={piece.data.cover.src}
-                  width={piece.data.cover.width}
-                  height={piece.data.cover.height}
-                  alt={`${piece.data.medium}, ${piece.data.year}`}
-                  widths={[400, 600, 900]}
-                  sizes="(max-width: 700px) 50vw, 33vw"
-                  loading="lazy"
-                  decoding="async"
-                />
-              </figure>
-              <InstagramLink href={piece.data.instagram} />
+        {entries.map((item, i) => {
+          const Frame = item.href ? 'a' : 'div';
+          return (
+            <div class="reveal" id={item.id}>
+              <Frame class="photo" href={item.href}>
+                {item.video ? (
+                  <video src={item.url} controls playsinline preload="metadata" aria-label={item.alt}></video>
+                ) : item.width && item.height ? (
+                  <Image src={item.url} width={item.width} height={item.height}
+                    alt={item.alt} widths={[400, 600, 900]} sizes="(max-width: 700px) 50vw, 33vw"
+                    loading={i < 3 ? 'eager' : 'lazy'} decoding="async" />
+                ) : (
+                  <img src={item.url} alt={item.alt} loading="lazy" decoding="async" />
+                )}
+              </Frame>
+              <InstagramLink href={item.instagram} />
             </div>
-          ))}
-        </div>
-      </details>
-    ))}
-
-  </div>
-</section>
-
-</main>
-
-<Footer />
-
+          );
+        })}
+      </div>
+    </section>
+  </main>
+  <Footer />
 </BaseLayout>
-
-<script>
-  function showLinkedPhoto() {
-    const photo = document.querySelector('.gallery .photo-grid > :target');
-    const volume = photo?.closest('details');
-    if (photo && volume && !volume.open) {
-      volume.open = true;
-      photo.scrollIntoView({ block: 'start' });
-    }
-  }
-  document.addEventListener('astro:page-load', showLinkedPhoto);
-  window.addEventListener('hashchange', showLinkedPhoto);
-</script>
 
 <style>
   .page-hero { padding-bottom: 16px; }
   .page-hero .hero-title { margin-bottom: 0; }
-  .gallery { padding: 0 0 100px; }
-
-  .photo-grid + .volume { margin-top: 40px; }
-  .volume { border-bottom: 1px solid var(--gray-200); }
-  .volume summary {
-    display: block; cursor: pointer; list-style: none; padding: 20px 0;
-  }
-  .volume summary::-webkit-details-marker { display: none; }
-  .volume-title {
-    display: flex; align-items: center; justify-content: space-between;
-    font-size: 1.25rem; font-weight: 500; letter-spacing: -0.025em; line-height: 1.2;
-    margin: 0;
-  }
-  .volume-title::after {
-    content: ''; width: 9px; height: 9px; margin-right: 6px;
-    border-right: 1.5px solid; border-bottom: 1.5px solid;
-    transform: rotate(45deg) translate(-2px, -2px);
-  }
-  .volume[open] .volume-title::after { transform: rotate(225deg) translate(-2px, -2px); }
-  .volume .photo-grid { padding: 8px 0 32px; }
-
-  .photo-grid {
-    display: grid; grid-template-columns: repeat(3, 1fr);
-    gap: 28px;
-  }
+  .gallery { padding-bottom: 100px; }
+  .photo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
   .photo-grid > [id] { scroll-margin-top: calc(var(--header-h) + 16px); }
-  .photo {
-    margin: 0; aspect-ratio: 3 / 4; overflow: hidden;
-    display: flex; align-items: center;
-    background: var(--white);
-  }
-  /* Match the square canvas around the older sketchbook photos. */
-  .photo img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; }
-
-  @media (max-width: 900px) {
-    .photo-grid { gap: 20px; }
-  }
+  .photo { aspect-ratio: 3 / 4; display: flex; align-items: center; }
+  .photo img, .photo video { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; }
+  @media (max-width: 900px) { .photo-grid { gap: 20px; } }
   @media (max-width: 700px) {
     .gallery { padding-bottom: 72px; }
-    .photo-grid { grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
   }
 </style>

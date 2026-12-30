@@ -1,3 +1,4 @@
+import type { ArtCollection } from './lib/collections';
 import { readInstagram } from './lib/instagram';
 import { defineCollection, z } from 'astro:content';
 import type { Loader } from 'astro/loaders';
@@ -34,6 +35,7 @@ interface PieceRow {
   height: string | number;
   kind: 'original' | 'print';
   collection: string | null;
+  collection_id?: string | null;
   status: 'available' | 'reserved' | 'sold' | 'not-for-sale';
   price_ugx: string | number | null;
   price_usd: string | number | null;
@@ -56,14 +58,15 @@ interface PieceRow {
 const num = (v: string | number | null | undefined) =>
   v === null || v === undefined ? undefined : Number(v);
 
-const toArtwork = (r: PieceRow) => ({
+const toArtwork = (r: PieceRow, series?: ArtCollection) => ({
   title: r.title,
   year: r.year,
   medium: r.medium,
   width: Number(r.width),
   height: Number(r.height),
   kind: r.kind,
-  collection: r.collection ?? undefined,
+  collection: series?.name ?? r.collection ?? undefined,
+  series,
   status: r.status,
   priceUSD: num(r.price_usd),
   priceUGX: num(r.price_ugx),
@@ -95,9 +98,15 @@ function piecesLoader(): Loader {
         throw new Error(`Could not load artworks from Supabase: ${error.message}`);
       }
 
+      const series = new Map<string, ArtCollection>();
+      if (data.some(row => row.collection_id)) {
+        const result = await serverClient().from('art_collections').select('*');
+        if (result.error) throw new Error(result.error.message);
+        for (const item of result.data) series.set(item.id, item);
+      }
       store.clear();
       for (const row of data as PieceRow[]) {
-        store.set({ id: row.slug, data: await parseData({ id: row.slug, data: toArtwork(row) }) });
+        store.set({ id: row.slug, data: await parseData({ id: row.slug, data: toArtwork(row, row.collection_id ? series.get(row.collection_id) : undefined) }) });
       }
 
       if (!data.length) {
@@ -124,6 +133,10 @@ const artworks = defineCollection({
 
     /** Groups related work under one heading, e.g. "Volume 1". */
     collection: z.string().optional(),
+    series: z.object({
+      id: z.string(), name: z.string(), slug: z.string(), description: z.string().nullable(),
+      year: z.number().nullable(), cover_url: z.string().url().nullable(), sort_order: z.number(),
+    }).optional(),
     status: z.enum(['available', 'reserved', 'sold', 'not-for-sale']),
 
     /** One or the other. Whichever is set is the exact figure shown in that

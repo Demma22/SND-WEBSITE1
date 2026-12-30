@@ -1,0 +1,169 @@
+<dialog id="sketchbook" aria-labelledby="book-title">
+  <div class="reader">
+    <header>
+      <h2 id="book-title"></h2>
+      <button type="button" data-close autofocus>Close ×</button>
+    </header>
+    <div class="stage"></div>
+    <div class="controls">
+      <button type="button" data-prev aria-label="Previous page">←</button>
+      <span aria-live="polite"></span>
+      <button type="button" data-next aria-label="Next page">→</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+  import flipScript from 'page-flip/dist/js/page-flip.browser.js?url';
+
+  interface Book {
+    loadFromHTML(pages: NodeListOf<Element>): void;
+    getCurrentPageIndex(): number;
+    getOrientation(): string;
+    on(event: string, callback: () => void): void;
+    flipNext(): void;
+    flipPrev(): void;
+    turnToNextPage(): void;
+    turnToPrevPage(): void;
+  }
+
+  document.addEventListener('astro:page-load', () => {
+    const dialog = document.querySelector<HTMLDialogElement>('#sketchbook');
+    if (!dialog) return;
+    const stage = dialog.querySelector<HTMLElement>('.stage')!;
+    const prev = dialog.querySelector<HTMLButtonElement>('[data-prev]')!;
+    const next = dialog.querySelector<HTMLButtonElement>('[data-next]')!;
+    const counter = dialog.querySelector<HTMLElement>('.controls span')!;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    let book: Book | undefined;
+
+    prev.onclick = () => reduced.matches ? book?.turnToPrevPage() : book?.flipPrev();
+    next.onclick = () => reduced.matches ? book?.turnToNextPage() : book?.flipNext();
+    dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () => dialog.close();
+    dialog.onclose = () => {
+      book = undefined;
+      stage.replaceChildren();
+    };
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        dialog!.close();
+      }
+      if (event.key === 'ArrowRight') next.click();
+      if (event.key === 'ArrowLeft') prev.click();
+    }
+    dialog.onkeydown = onKey;
+
+    document.querySelectorAll<HTMLButtonElement>('[data-read-volume]').forEach(button => {
+      button.onclick = () => {
+        const title = button.dataset.readVolume!;
+        const photos = button.querySelector('template')!.content.querySelectorAll('img');
+        dialog.querySelector('h2')!.textContent = title;
+        counter.textContent = 'Opening…';
+        prev.disabled = next.disabled = true;
+        dialog.showModal();
+
+        // Isolate PageFlip's continuous render loop so closing the reader stops it.
+        const frame = document.createElement('iframe');
+        frame.title = title;
+        stage.replaceChildren(frame);
+        const doc = frame.contentDocument!;
+        doc.onkeydown = onKey;
+        const style = doc.createElement('style');
+        style.textContent = `
+          body { margin:0; display:grid; place-items:center; height:100dvh; overflow:hidden }
+          /* Hard covers pivot from the book origin. Keep unused space outside it. */
+          #book { width:min(100vw, 150dvh, 2800px); aspect-ratio:3/2; min-width:0!important; min-height:0!important }
+          @media (width < 700px), (height < 467px) {
+            #book { width:min(100vw, 75dvh, 699px); aspect-ratio:3/4 }
+          }
+          .end { text-align:center; padding-top:25%; font:italic 22px Georgia,serif }
+          #book .stf__block { perspective: 12000px }
+          .leaf { background:#fff; box-sizing:border-box; overflow:hidden; }
+          .leaf img { width:100%; height:100%; object-fit:contain; display:block }
+        `;
+        doc.head.append(style);
+        const root = doc.createElement('div');
+        root.id = 'book';
+        doc.body.append(root);
+        function leaf(cover = false) {
+          const page = doc.createElement('div');
+          page.className = cover ? 'leaf cover' : 'leaf';
+          if (cover) page.dataset.density = 'hard';
+          root.append(page);
+          return page;
+        }
+        function addCover(side: 'front' | 'back') {
+          const image = doc.createElement('img');
+          image.src = `/sketchbook/${side}-cover.webp`;
+          image.alt = `${title} ${side} cover`;
+          leaf(true).append(image);
+        }
+        addCover('front');
+        photos.forEach(photo => {
+          const image = photo.cloneNode() as HTMLImageElement;
+          image.loading = 'eager';
+          image.sizes = '(max-width: 700px) 100vw, 50vw';
+          leaf().append(image);
+        });
+        if (photos.length % 2) {
+          const end = leaf();
+          end.classList.add('end');
+          end.textContent = 'End of ' + title;
+        }
+        addCover('back');
+
+        const script = doc.createElement('script');
+        script.src = flipScript;
+        script.onerror = () => { counter.textContent = 'Unable to load. Use the gallery below.'; };
+        script.onload = async () => {
+          // Decode both faces of the opening turn before enabling navigation.
+          const opening = Array.from(root.querySelectorAll('img')).slice(0, 3);
+          await Promise.allSettled(opening.map(image => image.decode()));
+
+          if (!frame.isConnected) return;
+          const { PageFlip } = (frame.contentWindow as any).St;
+          const reader: Book = new PageFlip(root, {
+            width: 450, height: 600, size: 'stretch', autoSize: false,
+            minWidth: 350, minHeight: 467, maxWidth: 1400, maxHeight: 1867,
+            showCover: true, usePortrait: true, flippingTime: reduced.matches ? 1 : 950,
+            showPageCorners: !reduced.matches, maxShadowOpacity: 0.35, swipeDistance: 20,
+          });
+          book = reader;
+          const last = root.childElementCount - 1;
+          function update() {
+            const i = reader.getCurrentPageIndex();
+            const spread = reader.getOrientation() === 'landscape';
+            prev.disabled = i === 0;
+            next.disabled = i === last;
+            counter.textContent = i === 0 ? 'Cover' : i === last ? 'Back cover' :
+              i > photos.length ? 'End' :
+              (spread && i < photos.length ? i + '–' + (i + 1) : i) + ' / ' + photos.length;
+          }
+          reader.on('flip', update);
+          reader.on('changeOrientation', update);
+          reader.loadFromHTML(root.querySelectorAll('.leaf'));
+          update();
+        };
+        doc.head.append(script);
+      };
+    });
+  });
+</script>
+
+<style>
+  :global(body:has(#sketchbook[open])) { overflow: hidden; }
+  dialog { position: fixed; inset: 0; margin: auto; padding: 0; border: 0; max-width: none; max-height: none; background: #efeee9; color: #111; }
+  .reader { width: 100vw; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+  header, .controls { display: flex; align-items: center; padding: 12px 4vw; gap: 20px; }
+  header { justify-content: space-between; }
+  h2 { font-size: 1rem; font-weight: 500; }
+  button { min-height: 44px; cursor: pointer; border: 0; background: transparent; color: inherit; }
+  .stage { margin: 0 4vw; }
+  .stage :global(iframe) { display: block; width: 100%; height: 100%; border: none; }
+  .controls { justify-content: center; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .controls button { border-radius: 50%; background: #111; color: white; width: 44px; font-size: 20px; }
+  .controls button:disabled { opacity: .25; cursor: default; }
+  .controls span { font-size: .85rem; min-width: 90px; text-align: center; }
+</style>

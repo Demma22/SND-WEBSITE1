@@ -3,15 +3,41 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import ArtGrid from '../components/ArtGrid.astro';
-import { artworksByKind } from '../lib/artworks';
+import Sketchbook from '../components/Sketchbook.astro';
+import { Image } from 'astro:assets';
+import { archiveArtworks, groupByCollection, artworksByKind, originalCollections } from '../lib/artworks';
 import { getRates } from '../lib/money';
 
+import { serverClient } from '../lib/supabase';
+import { loadBooks } from '../lib/sketchbooks';
+import { studioMedia } from '../lib/studioMedia';
+
+const [studioItems, inspirationItems] = await Promise.all([
+  studioMedia(serverClient(), 'studio'), studioMedia(serverClient(), 'inspiration'),
+]);
 const rates = await getRates();
-const recent = (await artworksByKind('original'))
+const library = await loadBooks(serverClient());
+const books = library ? library.books.map(book => ({
+  title: book.name,
+  items: library.pages.filter(page => page.book_id === book.id),
+})).filter(book => book.items.length) : groupByCollection(await archiveArtworks()).collections.map(group => ({
+  title: group.name.replace(/^volume\s*/i, 'Sketchbook '),
+  items: group.items.map(({ data }) => ({ ...data.cover, url: data.cover.src, title: data.title })),
+}));
+const originals = await artworksByKind('original');
+const series = originalCollections(originals);
+const recent = [...originals]
   .sort((a, b) => Date.parse(b.data.createdAt) - Date.parse(a.data.createdAt) || a.id.localeCompare(b.id))
   .slice(0, 4);
 // Size the row to what exists, so a short catalogue never looks half-empty.
 const recentCols = Math.min(Math.max(recent.length, 2), 4) as 2 | 3 | 4;
+
+const sections = [
+  { key: 'collections', title: 'Collections', image: '/work/art.jpg' },
+  { key: 'sketchbook', title: 'Sketchbooks', image: '/sketchbook/sketchbook.webp' },
+  { key: 'studio', title: 'Inside the Studio', image: '/work/development2.png' },
+  { key: 'inspiration', title: 'Inspiration', image: '/sketchbook/inspiration.gif' },
+];
 ---
 
 <BaseLayout title="SND: Think It. Create It.">
@@ -20,11 +46,77 @@ const recentCols = Math.min(Math.max(recent.length, 2), 4) as 2 | 3 | 4;
 
 <!-- Panel backdrop + panel -->
 <div class="panel-backdrop" id="panelBackdrop"></div>
-<aside class="panel" id="panel" role="dialog" aria-modal="true" aria-label="Section details">
+<aside class="panel" id="panel" inert role="dialog" aria-modal="true" aria-label="Section details">
   <button class="panel-close" id="panelClose" aria-label="Close panel">&#x2715;</button>
-  <div class="panel-inner" id="panelInner"></div>
+  <div class="panel-inner" data-section="collections" hidden>
+    <span class="panel-tag">The studio</span>
+    <h2>Collections</h2>
+    {!series.length && <p>Browse all original artwork while the first collection takes shape.</p>}
+    {series.length > 0 && <div class="books">
+      {series.map(group => (
+        <a href={`/collections/${group.slug}`} class="book">
+          <img class="series-cover" src={group.cover} alt="" loading="lazy" />
+          <span class="book-name">{group.name} <span aria-hidden="true">↗</span></span>
+          <span class="book-count">{group.items.length} {group.items.length === 1 ? 'artwork' : 'artworks'}</span>
+        </a>
+      ))}
+    </div>}
+    <a class="btn btn--ghost btn--small all-originals" href="/originals">All originals →</a>
+  </div>
+  {[
+    { key: 'studio', title: 'Inside the Studio', items: studioItems },
+    { key: 'inspiration', title: 'Inspiration', items: inspirationItems },
+  ].map(({ key, title, items }) => (
+    <div class="panel-inner" data-section={key} hidden>
+      <span class="panel-tag">The studio</span>
+      <h2>{title}</h2>
+      {items.length ? (
+        <div class="studio-media">
+          {items.map((item, index) => item.video ? (
+            <video controls playsinline preload="none" aria-label={`${title} video ${index + 1}`} src={item.url}></video>
+          ) : (
+            <img src={item.url} alt={`${title}, photo ${index + 1}`} loading="lazy" decoding="async" />
+          ))}
+        </div>
+      ) : key === 'studio' ? <p>Studio photos and videos coming soon.</p> : (
+        <div class="studies">
+          {[
+            ['tiger', 'Light and shadow', 'A tiger drawn in ballpoint pen'],
+            ['sculpture', 'Form and line', 'Crosshatched study of a sculpture'],
+            ['woman-portrait', 'Colour and texture', 'A portrait in oil pastel'],
+          ].map(([image, caption, alt]) => (
+            <figure>
+              <img src={'/stories/' + image + '.webp'} alt={alt} loading="lazy" />
+              <figcaption>{caption}</figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
+    </div>
+  ))}
+  <div class="panel-inner" data-section="sketchbook" hidden>
+    <span class="panel-tag">The studio</span>
+    <h2>Sketchbooks</h2>
+    {books.length === 0 && <p>New sketchbooks coming soon.</p>}
+    <div class="books">
+      {books.map(({ title, items }) => (
+        <button type="button" class="book" data-read-volume={title} aria-haspopup="dialog">
+          <span class="book-cover"><img src="/sketchbook/front-cover.webp" alt="" loading="lazy" /></span>
+          <span class="book-name">{title} <span aria-hidden="true">↗</span></span>
+          <span class="book-count">{items.length} {items.length === 1 ? 'page' : 'pages'}</span>
+          <template>
+            {items.map(page => (
+              <Image src={page.url} width={page.width} height={page.height}
+                alt={page.title} widths={[400, 600, 900]} sizes="(max-width: 700px) 100vw, 50vw" />
+            ))}
+          </template>
+        </button>
+      ))}
+    </div>
+  </div>
   <div class="panel-handle" id="panelHandle" role="button" tabindex="0" aria-label="Drag up to close"><span></span></div>
 </aside>
+<Sketchbook />
 
 <main id="main" tabindex="-1">
 
@@ -105,50 +197,18 @@ const recentCols = Math.min(Math.max(recent.length, 2), 4) as 2 | 3 | 4;
       <h2 class="section-title">Explore the studio.</h2>
     </div>
     <div class="work-grid">
-      <article class="work-card reveal" data-panel="design">
-        <div class="work-card-img">
-          <img src="/work/design.webp" alt="Design" loading="lazy" decoding="async" />
-          <span class="work-card-num">01</span>
-        </div>
-        <div class="work-card-body">
-          <h3>Design</h3>
-          <p>Solving problems and creating functional, purposeful experiences.</p>
-          <span class="work-card-cta">Explore <span class="arrow">&#8594;</span></span>
-        </div>
-      </article>
-      <article class="work-card reveal" data-panel="art">
-        <div class="work-card-img">
-          <img src="/work/art.jpg" alt="Art" loading="lazy" decoding="async" />
-          <span class="work-card-num">02</span>
-        </div>
-        <div class="work-card-body">
-          <h3>Art</h3>
-          <p>Expression, imagination, and creativity made visible.</p>
-          <span class="work-card-cta">Explore <span class="arrow">&#8594;</span></span>
-        </div>
-      </article>
-      <article class="work-card reveal" data-panel="fashion">
-        <div class="work-card-img">
-          <img src="/work/fashion.webp" alt="Fashion" loading="lazy" decoding="async" />
-          <span class="work-card-num">03</span>
-        </div>
-        <div class="work-card-body">
-          <h3>Fashion</h3>
-          <p>Personal identity and aesthetics expressed through style.</p>
-          <span class="work-card-cta">Explore <span class="arrow">&#8594;</span></span>
-        </div>
-      </article>
-      <article class="work-card reveal" data-panel="development">
-        <div class="work-card-img">
-          <img src="/work/development2.png" alt="Development" loading="lazy" decoding="async" />
-          <span class="work-card-num">04</span>
-        </div>
-        <div class="work-card-body">
-          <h3>Development</h3>
-          <p>Building systems, tools, and technology.</p>
-          <span class="work-card-cta">Explore <span class="arrow">&#8594;</span></span>
-        </div>
-      </article>
+      {sections.map(({key, title, image}, i) => (
+        <article class="work-card reveal" data-panel={key} aria-haspopup="dialog">
+          <div class="work-card-img">
+            <img src={image} alt="" loading="lazy" decoding="async" />
+            <span class="work-card-num">0{i + 1}</span>
+          </div>
+          <div class="work-card-body">
+            <h3>{title}</h3>
+            <span class="work-card-cta">Explore <span class="arrow">&#8594;</span></span>
+          </div>
+        </article>
+      ))}
     </div>
   </div>
 </section>
@@ -435,7 +495,6 @@ const recentCols = Math.min(Math.max(recent.length, 2), 4) as 2 | 3 | 4;
     border-top: 1px solid var(--gray-200); flex: 1;
   }
   .work-card-body h3 { font-size: 0.98rem; font-weight: 500; letter-spacing: -0.01em; margin-bottom: 6px; }
-  .work-card-body p  { font-size: 0.8rem; color: var(--gray-600); margin-bottom: 14px; line-height: 1.55; }
   .work-card-cta {
     font-size: 0.72rem; font-weight: 500; letter-spacing: 0.04em;
     display: inline-flex; align-items: center; gap: 6px;
@@ -628,6 +687,21 @@ const recentCols = Math.min(Math.max(recent.length, 2), 4) as 2 | 3 | 4;
     transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
   }
   .panel.is-open { transform: translateY(0); }
+  .books { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 28px; }
+  .book { text-align: left; cursor: pointer; color: inherit; background: transparent; border: 0; padding: 0; }
+  .book-cover { display: grid; place-items: center; background: #efeee9; padding: 12% 20%; }
+  .book-cover img {
+    width: 100%; aspect-ratio: 3 / 4; border-radius: 2px 6px 6px 2px;
+    box-shadow: 2px 2px #faf9f6, 3px 3px #b9b6ae, 5px 9px 14px #17140f30;
+    transition: transform .25s ease;
+  }
+  .book:is(:hover, :focus-visible) img { transform: translateY(-4px) rotate(-3deg); }
+  .book-name { display: flex; justify-content: space-between; margin: 14px 0 4px; font-size: 1rem; font-weight: 500; }
+  .book-count { color: var(--gray-600); font-size: .8rem; }
+  @media (max-width: 600px) {
+    .books { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .book-name { font-size: .82rem; }
+  }
   .panel-close {
     position: absolute; top: 20px; right: 24px;
     width: 36px; height: 36px; border-radius: var(--r);
@@ -673,31 +747,20 @@ const recentCols = Math.min(Math.max(recent.length, 2), 4) as 2 | 3 | 4;
   }
   .panel-inner h2 { font-size: clamp(1.8rem, 3.5vw, 2.8rem); font-weight: 500; letter-spacing: -0.035em; margin-bottom: 16px; }
   .panel-inner > p { color: var(--gray-600); font-size: 0.98rem; line-height: 1.7; max-width: 520px; margin-bottom: 36px; }
-  :global(.panel-grid) {
-    display: grid; grid-template-columns: repeat(3, 1fr);
-    gap: 1px; background: rgba(207,207,211,0.45); border: 1px solid rgba(207,207,211,0.5);
+  .series-cover { width: 100%; aspect-ratio: 4/5; object-fit: contain; background: var(--gray-50); }
+  .all-originals { margin-top: 24px; }
+  .studio-media { columns: 280px 3; column-gap: 18px; }
+  .studio-media img, .studio-media video {
+    display: block; width: 100%; max-height: 64vh; object-fit: contain;
+    margin: 0 0 18px; break-inside: avoid; background: var(--gray-50);
   }
-  :global(.panel-card) {
-    background: rgba(255,255,255,0.45); padding: 26px 26px 28px;
-    display: flex; flex-direction: column; gap: 12px;
-    transition: background 0.18s, color 0.18s;
-  }
-  :global(.panel-card:hover) { background: var(--black); color: var(--white); }
-  :global(.pc-num) { font-size: 0.6rem; font-weight: 500; letter-spacing: 0.12em; color: var(--gray-400); }
-  :global(.panel-card:hover .pc-num) { color: rgba(255,255,255,0.35); }
-  :global(.panel-card h4) { font-size: 1.05rem; font-weight: 500; letter-spacing: -0.015em; line-height: 1.25; }
-
-  /* Core drive — summary line beneath the capability grid */
-  :global(.panel-drive) {
-    display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;
-    margin-top: 24px; padding-top: 22px;
-    border-top: 1px solid rgba(207,207,211,0.6);
-  }
-  :global(.pd-label) {
-    font-size: 0.6rem; font-weight: 500; letter-spacing: 0.2em;
-    text-transform: uppercase; color: var(--gray-400); flex-shrink: 0;
-  }
-  :global(.pd-value) { font-size: 1rem; font-weight: 500; letter-spacing: -0.01em; color: var(--black); }
+  .studio-media video { background: #111; }
+  .studio-media > :only-child { column-span: all; }
+  .studies { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .studies figure { margin: 0; }
+  .studies img { width: 100%; height: min(36vh, 360px); object-fit: contain; }
+  .studies figcaption { text-align: center; margin-top: 12px; font-size: .9rem; }
+  @media (max-width: 650px) { .studies { grid-template-columns: 1fr; } }
 
   /* ── RESPONSIVE (homepage-specific) ── */
   @media (max-width: 1024px) {
@@ -708,7 +771,6 @@ const recentCols = Math.min(Math.max(recent.length, 2), 4) as 2 | 3 | 4;
     .hero-visual { max-width: 400px; }
     .studio-inner { grid-template-columns: 1fr; gap: 48px; }
     .highlight-inner { grid-template-columns: 1fr; gap: 40px; }
-    :global(.panel-grid) { grid-template-columns: 1fr; }
     .feature-strip-inner { grid-template-columns: repeat(2, 1fr); }
     /* In 2-col mode, drop the right-edge line and separate the two rows */
     .feature-strip-item:nth-child(2n) { border-right: none; }
@@ -823,58 +885,20 @@ const recentCols = Math.min(Math.max(recent.length, 2), 4) as 2 | 3 | 4;
   }
 
   /* Panel */
-  const PANEL_DATA = {
-    design: {
-      tag: 'Discipline', title: 'Design',
-      body: 'The discipline of solving problems and creating functional, purposeful experiences.',
-      items: ['Brand Design', 'UI/UX Design', 'Product Design', 'Graphic Design', 'Motion Design', 'Creative Strategy'],
-      drive: 'Clarity, function, communication.',
-    },
-    art: {
-      tag: 'Discipline', title: 'Art',
-      body: 'The discipline of expression, imagination, and creativity.',
-      items: ['Illustration', 'Digital Art', 'Painting', 'Concept Art', 'Photography', 'Visual Storytelling'],
-      drive: 'Expression, emotion, originality.',
-    },
-    fashion: {
-      tag: 'Discipline', title: 'Fashion',
-      body: 'The discipline of personal identity and aesthetics through style.',
-      items: ['Clothing Design', 'Styling', 'Fashion Branding', 'Streetwear', 'Accessories', 'Fashion Photography'],
-      drive: 'Identity, culture, self-expression.',
-    },
-    development: {
-      tag: 'Discipline', title: 'Development',
-      body: 'The discipline of building systems, tools, and technology.',
-      items: ['Software Development', 'Mobile Applications', 'Web Applications', 'Artificial Intelligence', 'Robotics', 'Automation', 'Product Engineering'],
-      drive: 'Innovation, logic, creation.',
-    },
-  };
-
   const panel = $('#panel');
   const panelBackdrop = $('#panelBackdrop');
-  const panelInner = $('#panelInner');
+  const panels = $$('#panel [data-section]');
   const panelClose = $('#panelClose');
   let lastFocused = null;
 
   function openPanel(key, trigger) {
-    const data = PANEL_DATA[key];
-    if (!data) return;
+    const selected = panels.find(section => section.dataset.section === key);
+    if (!selected) return;
+    panels.forEach(section => { section.hidden = section !== selected; });
+    panel.setAttribute('aria-label', selected.querySelector('h2').textContent);
+    panel.inert = false;
+    selected.querySelectorAll('video').forEach(video => { video.preload = 'metadata'; });
     lastFocused = trigger || document.activeElement;
-    panelInner.innerHTML = `
-      <span class="panel-tag">${data.tag}</span>
-      <h2>${data.title}</h2>
-      <p>${data.body}</p>
-      <div class="panel-grid">
-        ${data.items.map((it, i) => `
-          <div class="panel-card">
-            <div class="pc-num">${String(i + 1).padStart(2, '0')}</div>
-            <h4>${it}</h4>
-          </div>`).join('')}
-      </div>
-      <div class="panel-drive">
-        <span class="pd-label">Core drive</span>
-        <span class="pd-value">${data.drive}</span>
-      </div>`;
     panel.classList.add('is-open');
     panelBackdrop.classList.add('is-open');
     panel.scrollTop = 0;
@@ -884,6 +908,8 @@ const recentCols = Math.min(Math.max(recent.length, 2), 4) as 2 | 3 | 4;
 
   function closePanel() {
     if (!panel.classList.contains('is-open')) return;
+    panel.querySelectorAll('video').forEach(video => video.pause());
+    panel.inert = true;
     panel.classList.remove('is-open');
     panelBackdrop.classList.remove('is-open');
     document.body.style.overflow = '';
@@ -904,11 +930,13 @@ const recentCols = Math.min(Math.max(recent.length, 2), 4) as 2 | 3 | 4;
   panelClose?.addEventListener('click', closePanel);
   panelBackdrop?.addEventListener('click', closePanel);
   document.addEventListener('keydown', (e) => {
+    if ($('#sketchbook')?.open) return;
     if (e.key === 'Escape') { closePanel(); return; }
     /* Focus trap: while the panel dialog is open, Tab cycles inside it
        instead of escaping into the page behind the backdrop. */
     if (e.key !== 'Tab' || !panel.classList.contains('is-open')) return;
-    const focusables = panel.querySelectorAll('button, a[href], [tabindex="0"]');
+    const focusables = [...panel.querySelectorAll('button, video[controls], a[href], [tabindex="0"]')]
+      .filter(el => !el.closest('[hidden]'));
     if (!focusables.length) return;
     const first = focusables[0];
     const last = focusables[focusables.length - 1];

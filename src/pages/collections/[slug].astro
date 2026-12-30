@@ -1,0 +1,26 @@
+---
+import ArtCollection from '../../layouts/ArtCollection.astro';
+import { artworksByKind, originalCollections } from '../../lib/artworks';
+
+export async function getStaticPaths() {
+  return originalCollections(await artworksByKind('original')).map(group => ({
+    params: { slug: group.slug }, props: { group },
+  }));
+}
+interface Props { group: ReturnType<typeof originalCollections>[number] }
+const { group } = Astro.props;
+---
+<ArtCollection
+  title={`${group.name} — Collections | SND`}
+  description={group.description || `Original works from ${group.name} by Demma Ssendagire.`}
+  eyebrow={group.year ? `Collection · ${group.year}` : 'Collection'}
+  heading={group.name}
+  image={group.cover}
+  pieces={group.items}
+  singleCollection
+>
+  <Fragment slot="intro">
+    {group.description && <p class="hero-sub">{group.description}</p>}
+  </Fragment>
+  <a class="btn btn--ghost" href="/collections">← All collections</a>
+</ArtCollection>
