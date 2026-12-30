@@ -1,4 +1,5 @@
 import type { ArtCollection } from './lib/collections';
+import { inHero, type GalleryEntry } from './lib/hero';
 import { readInstagram } from './lib/instagram';
 import { defineCollection, z } from 'astro:content';
 import type { Loader } from 'astro/loaders';
@@ -44,7 +45,7 @@ interface PieceRow {
   cover_url: string;
   cover_width: number;
   cover_height: number;
-  gallery: { type?: string; url: string }[] | null;
+  gallery: GalleryEntry[] | null;
   payment_link: string | null;
   framed: boolean;
   featured: boolean;
@@ -78,6 +79,7 @@ const toArtwork = (r: PieceRow, series?: ArtCollection) => ({
   paymentLink: r.payment_link ?? undefined,
   framed: r.framed,
   featured: r.featured,
+  hero: inHero(r.gallery),
   order: r.sort_order,
   createdAt: r.created_at,
 });
@@ -156,6 +158,7 @@ const artworks = defineCollection({
     paymentLink: z.string().url().optional(),
     framed: z.boolean().default(false),
     featured: z.boolean().default(false),
+    hero: z.boolean().default(false),
 
     /** Manual ordering within a listing; higher sorts first. */
     order: z.number().default(0),

@@ -116,6 +116,9 @@ import '../styles/app.css';
         <small>For Originals, use a 4:5 portrait photo. Resized to 2000px and converted to WebP before upload.</small>
       </label>
       <div id="coverPreview" class="preview"></div>
+      <div class="checks" data-when="original">
+        <label><input type="checkbox" name="hero" /> <span>Feature in Hero Section</span></label>
+      </div>
 
       <label class="field">
         <span><InstagramIcon /> View on Instagram <em>(optional)</em></span>
@@ -243,6 +246,7 @@ import '../styles/app.css';
 
 <script>
   import { byCollectionOrder, type ArtCollection } from '../lib/collections';
+  import { inHero, withHero } from '../lib/hero';
   import { readInstagram, withInstagram } from '../lib/instagram';
   import { setupBookManager } from '../lib/bookManager';
   import { setupStudioUploads } from '../lib/studioUploads';
@@ -573,6 +577,7 @@ import '../styles/app.css';
         if (piece.price_ugx) { set('price', piece.price_ugx); set('currency', 'UGX'); }
         else if (piece.price_usd) { set('price', piece.price_usd); set('currency', 'USD'); }
       }
+      (form.elements.namedItem('hero') as HTMLInputElement).checked = inHero(piece.gallery);
       (form.elements.namedItem('featured') as HTMLInputElement).checked = piece.featured;
       (form.elements.namedItem('framed') as HTMLInputElement).checked = piece.framed;
     }
@@ -621,7 +626,7 @@ import '../styles/app.css';
         price_usd: usd ? price : null,
         edition_size: dest === 'print' && f.get('editionSize') ? Number(f.get('editionSize')) : null,
         edition_number: dest === 'print' && f.get('editionNumber') ? Number(f.get('editionNumber')) : null,
-        gallery,
+        gallery: withHero(gallery, dest === 'original' && f.has('hero')),
         payment_link: dest !== 'gallery' && f.get('paymentLink') ? String(f.get('paymentLink')) : null,
         framed: dest !== 'gallery' && !!f.get('framed'),
         featured: !!f.get('featured'),

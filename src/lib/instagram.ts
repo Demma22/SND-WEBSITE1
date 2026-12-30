@@ -1,5 +1,5 @@
 // The existing gallery JSON array can also contain legacy detail photos.
-type Entry = { type?: string; url: string };
+import type { GalleryEntry as Entry } from './hero';
 
 export function instagramUrl(value: string): string | undefined {
   try {

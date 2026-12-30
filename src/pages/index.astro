@@ -25,6 +25,11 @@ const books = library ? library.books.map(book => ({
   items: group.items.map(({ data }) => ({ ...data.cover, url: data.cover.src, title: data.title })),
 }));
 const originals = await artworksByKind('original');
+const heroPieces = originals.filter(piece => piece.data.hero);
+const first = heroPieces[0];
+const availability = { available: 'Available', reserved: 'Reserved', sold: 'Sold', 'not-for-sale': 'Not for sale' };
+const heroCaption = (data: (typeof originals)[number]['data']) =>
+  `${data.medium} · ${availability[data.status]} · ${data.year}`;
 const series = originalCollections(originals);
 const recent = [...originals]
   .sort((a, b) => Date.parse(b.data.createdAt) - Date.parse(a.data.createdAt) || a.id.localeCompare(b.id))
@@ -40,7 +45,7 @@ const sections = [
 ];
 ---
 
-<BaseLayout title="SND: Think It. Create It.">
+<BaseLayout title="Demma Ssendagire — Original Art | SND">
 
 <Header homepage={true} />
 
@@ -125,21 +130,29 @@ const sections = [
   <div class="hero-bg"></div>
   <div class="container hero-inner">
     <div class="hero-content reveal">
-      <span class="eyebrow">A creative studio</span>
-      <h1 class="hero-title">Think It.<br />Create It.</h1>
-      <p class="hero-subtitle">
-        The power of our creative minds is perhaps the greatest
-        gift each of us possess
-      </p>
+      <span class="eyebrow">Original artwork</span>
+      <div aria-live="polite" aria-atomic="true">
+        <h1 class="hero-title">{first?.data.title ?? 'Demma Ssendagire'}</h1>
+        <p class="hero-subtitle">{first ? heroCaption(first.data) : 'Artist based in Kampala, Uganda'}</p>
+      </div>
       <div class="hero-cta">
-        <a href="#studio"  class="btn btn--dark">About SND <span class="arrow">&#8594;</span></a>
-        {/* <a href="#contact" class="btn btn--ghost-dark">Join the community</a> */}
+        <a href={first ? `/art/${first.id}` : '#studio'} class="btn btn--dark">
+          {first ? 'View artwork' : 'About the artist'} <span class="arrow">→</span>
+        </a>
       </div>
     </div>
     <div class="hero-visual reveal">
-      <div class="hero-img-wrap">
-        <img src="/work/hero-image.webp" alt="SND creative work" fetchpriority="high" decoding="async" />
-      </div>
+      {first ? (
+        <div class="hero-img-wrap" tabindex="0" role="region" aria-label="Browse original artworks">
+          {heroPieces.map(({id, data}, i) => (
+            <a href={`/art/${id}`} data-caption={heroCaption(data)}>
+              <Image src={data.cover.src} width={data.cover.width} height={data.cover.height}
+                widths={[480, 800, 1200]} sizes="(max-width: 900px) 400px, 45vw"
+                alt={data.title} loading={i === 0 ? 'eager' : 'lazy'} fetchpriority={i === 0 ? 'high' : 'auto'} />
+            </a>
+          ))}
+        </div>
+      ) : <img class="artist-photo" src="/artist/Demma.jpg" alt="Demma Ssendagire" />}
     </div>
   </div>
   <div class="scroll-cue">
@@ -154,8 +167,8 @@ const sections = [
       <div class="fs-flip">
         <div class="fs-face fs-front"><img src="/icons/design.svg" class="fs-icon" alt="" /></div>
         <div class="fs-face fs-back">
-          <span class="fs-label">Design</span>
-          <span class="fs-value">Human-first</span>
+          <span class="fs-label">Artist</span>
+          <span class="fs-value">Demma</span>
         </div>
       </div>
     </div>
@@ -163,26 +176,8 @@ const sections = [
       <div class="fs-flip">
         <div class="fs-face fs-front"><img src="/icons/location.svg" class="fs-icon" alt="" /></div>
         <div class="fs-face fs-back">
-          <span class="fs-label">Built in</span>
+          <span class="fs-label">Based in</span>
           <span class="fs-value">Uganda</span>
-        </div>
-      </div>
-    </div>
-    <div class="feature-strip-item">
-      <div class="fs-flip">
-        <div class="fs-face fs-front"><img src="/icons/flow-chart.svg" class="fs-icon" alt="" /></div>
-        <div class="fs-face fs-back">
-          <span class="fs-label">Disciplines</span>
-          <span class="fs-value">Tech &middot; Art &middot; Goods</span>
-        </div>
-      </div>
-    </div>
-    <div class="feature-strip-item">
-      <div class="fs-flip">
-        <div class="fs-face fs-front"><img src="/icons/clock.svg" class="fs-icon" alt="" /></div>
-        <div class="fs-face fs-back">
-          <span class="fs-label">Since</span>
-          <span class="fs-value">2025</span>
         </div>
       </div>
     </div>
@@ -245,50 +240,23 @@ const sections = [
 <section class="studio" id="studio">
   <div class="container studio-inner">
     <div class="studio-copy reveal">
-      <span class="eyebrow eyebrow--light">Philosophy</span>
-      <h2 class="section-title section-title--light">The Muse.</h2>
+      <h2 class="section-title section-title--light">About (artist)</h2>
       <p class="studio-lead">
-        SND is driven by a deep passion for four interconnected disciplines: Design,
-        Art, Fashion, and Development.
+        I’m Demma Ssendagire, a painter based in Kampala. I paint portraits, human figures
+        and still lifes of everyday objects.
       </p>
       <p class="studio-lead">
-        These disciplines are not isolated fields, they constantly influence and strengthen
-        one another. Development relies on thoughtful design, design and fashion draw from
-        art, and together they form a creative ecosystem that shapes how we live, work,
-        and interact.
+        Acrylics are my main medium right now, and I plan to explore oils next.
+        I also work in ballpoint pen, ink and oil pastel.
       </p>
       <p class="studio-lead">
-        This understanding is the foundation of SND, fueling innovation and guiding the
-        creation of meaningful, impactful work.
+        I take commissions for portraits, figure paintings and still lifes.
+        If you have a person or an object in mind, I’d love to hear about it.
       </p>
-      <div class="studio-mv">
-        <div class="mv-card">
-          <span class="mv-label">The Vision</span>
-          <h4>To become a leading African brand</h4>
-          <p>Demonstrating that world-class products can originate from Uganda and serve both local and global audiences.</p>
-        </div>
-        <div class="mv-card">
-          <span class="mv-label">The Mission</span>
-          <h4>Simplify complex problems</h4>
-          <p>Through thoughtful, well-crafted systems that combine functional design, artificial intelligence, and genuine human understanding.</p>
-        </div>
-      </div>
+      <a class="commission-link" href="/commissions">Commission a piece →</a>
     </div>
-    <div class="studio-visual reveal">
-      <div class="studio-img-main">
-        <img src="/work/muse.webp" alt="The Muse" loading="lazy" decoding="async" />
-      </div>
-      <div class="studio-stats">
-        <div class="stat">
-          <span class="stat-n" data-target="10">0</span><span class="stat-plus">+</span>
-          <span class="stat-l">Projects</span>
-        </div>
-        <div class="stat">
-          <span class="stat-n" data-target="5">0</span><span class="stat-plus">+</span>
-          <span class="stat-l">Partnerships</span>
-        </div>
-      </div>
-    </div>
+    <img class="artist-photo reveal" src="/artist/Demma.jpg" alt="Demma Ssendagire"
+      width="1920" height="2560" loading="lazy" decoding="async" />
   </div>
 </section>
 
@@ -402,19 +370,45 @@ const sections = [
     font-size: 0.98rem; color: var(--gray-600);
     line-height: 1.72; margin-bottom: 32px; max-width: 420px;
   }
-  .hero-cta { display: flex; gap: 10px; flex-wrap: wrap; }
-  .hero-visual { position: relative; }
+  .hero-title { overflow-wrap: anywhere; text-wrap: balance; }
+  .hero-cta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .hero-visual { min-width: 0; width: 100%; }
   .hero-img-wrap {
-    border-radius: var(--r); overflow: hidden;
-    aspect-ratio: 4/5; border: 1px solid var(--gray-200);
-    transition: box-shadow 0.4s var(--ease);
+    width: 100%; aspect-ratio: 4/5;
+    overflow: hidden auto; scroll-snap-type: y mandatory; scrollbar-width: none;
+    display: flex; flex-direction: column; gap: clamp(40px, 6vw, 96px);
   }
-  .hero-img-wrap img {
-    width: 100%; height: 100%; object-fit: cover;
-    transition: transform 0.6s var(--ease);
+  .hero-img-wrap::-webkit-scrollbar { display: none; }
+  .hero-img-wrap a {
+    display: block; width: 100%; height: 100%; flex: none;
+    scroll-snap-align: start; scroll-snap-stop: always; outline-offset: -4px;
   }
-  .hero-img-wrap:hover { box-shadow: var(--shadow-md); }
-  .hero-img-wrap:hover img { transform: scale(1.03); }
+  .hero-img-wrap img { width: 100%; height: 100%; object-fit: contain; }
+  /* Keep the breathing room inside each slide so the artwork travels
+     through it, all the way from the strip to behind the fixed header. */
+  @media (min-width: 901px) {
+    .hero:has(.hero-img-wrap) { padding: 0; }
+    .hero-inner:has(.hero-img-wrap) .hero-content {
+      padding-block: calc(var(--header-h) + 40px) 40px;
+    }
+    .hero-visual:has(.hero-img-wrap) {
+      position: relative; align-self: stretch; container-type: inline-size;
+    }
+    .hero-visual:has(.hero-img-wrap)::before {
+      content: ''; display: block;
+      height: clamp(520px, 100svh - 60px, 125cqw + var(--header-h) + 160px);
+    }
+    .hero-img-wrap {
+      position: absolute; inset: 0; height: 100%; aspect-ratio: auto; gap: 0;
+    }
+    .hero-img-wrap a {
+      --space: clamp(32px, 6svh, 80px);
+      padding-block: calc(var(--header-h) + var(--space)) var(--space);
+    }
+  }
+  @media (max-width: 900px) {
+    .hero-img-wrap { flex-direction: row; overflow: auto hidden; scroll-snap-type: x mandatory; }
+  }
   .scroll-cue {
     position: absolute; bottom: 28px; left: 32px;
     display: flex; align-items: center; gap: 12px;
@@ -432,7 +426,7 @@ const sections = [
   }
   .feature-strip-inner {
     position: relative; z-index: 1;
-    display: grid; grid-template-columns: repeat(4, 1fr);
+    display: grid; grid-template-columns: repeat(2, 1fr);
   }
   .feature-strip-item {
     padding: 26px 32px;
@@ -548,37 +542,10 @@ const sections = [
     transform: translateY(var(--dotY, 0px)); will-change: transform;
   }
   .studio-inner { position: relative; z-index: 1; display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 70px; align-items: center; }
-  /* Breathing room between "The Muse." and the lead copy */
   .studio-copy .section-title { margin-bottom: 30px; }
-  .studio-lead { color: rgba(255,255,255,0.62); font-size: 1rem; line-height: 1.75; margin-bottom: 36px; max-width: 480px; }
-  .studio-mv { display: flex; flex-direction: column; gap: 1px; }
-  .mv-card {
-    border: 1px solid rgba(255,255,255,0.08); padding: 22px 24px;
-    transition: background 0.18s;
-  }
-  .mv-card + .mv-card { margin-top: 1px; }
-  .mv-card:hover { background: rgba(255,255,255,0.04); }
-  .mv-label {
-    font-size: 0.58rem; font-weight: 500; letter-spacing: 0.2em;
-    text-transform: uppercase; color: rgba(255,255,255,0.35);
-  }
-  .mv-card h4 { font-size: 1rem; font-weight: 500; letter-spacing: -0.01em; margin: 8px 0 8px; }
-  .mv-card p  { font-size: 0.84rem; color: rgba(255,255,255,0.58); line-height: 1.65; }
-  .studio-visual { position: relative; }
-  .studio-img-main { overflow: hidden; aspect-ratio: 4/5; border-radius: var(--r); }
-  .studio-img-main img { width: 100%; height: 100%; object-fit: cover; }
-  .studio-stats {
-    display: flex; gap: 0; margin-top: 1px;
-    border: 1px solid rgba(255,255,255,0.08);
-  }
-  .stat {
-    display: flex; flex-direction: column; flex: 1; padding: 20px;
-    border-right: 1px solid rgba(255,255,255,0.08);
-  }
-  .stat:last-child { border-right: none; }
-  .stat-n    { font-size: 2.2rem; font-weight: 500; line-height: 1; letter-spacing: -0.04em; display: inline; }
-  .stat-plus { font-size: 1.4rem; font-weight: 500; }
-  .stat-l    { font-size: 0.6rem; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255,255,255,0.38); margin-top: 6px; }
+  .studio-lead { font-size: 1rem; line-height: 1.75; margin-bottom: 22px; max-width: 480px; }
+  .commission-link { display: inline-block; color: inherit; text-decoration: underline; text-underline-offset: 6px; }
+  .artist-photo { width: 100%; height: auto; border-radius: var(--r); }
 
   /* ── HIGHLIGHT ── */
   .highlight { padding: 100px 0; }
@@ -769,12 +736,11 @@ const sections = [
   @media (max-width: 900px) {
     .hero-inner { grid-template-columns: 1fr; gap: 48px; }
     .hero-visual { max-width: 400px; }
+    .hero-inner { gap: 24px; }
+    .hero { padding-top: calc(var(--header-h) + 32px); }
+    .hero-title, .hero-subtitle { margin-bottom: 14px; }
     .studio-inner { grid-template-columns: 1fr; gap: 48px; }
     .highlight-inner { grid-template-columns: 1fr; gap: 40px; }
-    .feature-strip-inner { grid-template-columns: repeat(2, 1fr); }
-    /* In 2-col mode, drop the right-edge line and separate the two rows */
-    .feature-strip-item:nth-child(2n) { border-right: none; }
-    .feature-strip-item:nth-child(-n+2) { border-bottom: 1px solid rgba(255,255,255,0.07); }
   }
   @media (max-width: 700px) {
     .work-grid { grid-template-columns: 1fr 1fr; }
@@ -827,6 +793,75 @@ const sections = [
      persistent listeners are scoped to `signal` and aborted before the swap. */
   const ac = new AbortController();
   const signal = ac.signal;
+  const gallery = $('.hero-img-wrap');
+  if (gallery && gallery.children.length > 1) {
+    const slides = [...gallery.children];
+    const horizontal = matchMedia('(max-width: 900px)');
+    let current = 0;
+
+    function slideStep() {
+      return horizontal.matches
+        ? slides[1].offsetLeft - slides[0].offsetLeft
+        : slides[1].offsetTop - slides[0].offsetTop;
+    }
+
+    function syncArtwork() {
+      const offset = horizontal.matches ? gallery.scrollLeft : gallery.scrollTop;
+      const index = Math.round(offset / slideStep());
+      const slide = slides[index];
+      if (!slide || current === index) return;
+      current = index;
+      $('.hero-title').textContent = $('img', slide).alt;
+      $('.hero-subtitle').textContent = slide.dataset.caption;
+      $('.hero-cta a').href = slide.href;
+    }
+
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const hero = gallery.closest('.hero');
+    let timer;
+    let visible = false;
+
+    function moveTo(index, behavior) {
+      const offset = index * slideStep();
+      gallery.scrollTo({
+        left: horizontal.matches ? offset : 0,
+        top: horizontal.matches ? 0 : offset,
+        behavior,
+      });
+    }
+
+    function scheduleAdvance() {
+      clearTimeout(timer);
+      if (!visible || document.hidden || reducedMotion.matches || signal.aborted) return;
+      timer = setTimeout(() => {
+        if (!hero.querySelector(':focus-visible') && !hero.matches(':active') && $('#panel').inert) {
+          const next = (current + 1) % slides.length;
+          // Avoid scrolling backwards through the entire collection on wrap.
+          moveTo(next, next === 0 ? 'instant' : 'smooth');
+        }
+        scheduleAdvance();
+      }, 15000);
+    }
+
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.intersectionRatio >= 0.5;
+      scheduleAdvance();
+    }, { threshold: 0.5 });
+    observer.observe(gallery);
+    signal.addEventListener('abort', () => {
+      clearTimeout(timer);
+      observer.disconnect();
+    }, { once: true });
+    document.addEventListener('visibilitychange', scheduleAdvance, { signal });
+    reducedMotion.addEventListener('change', scheduleAdvance, { signal });
+    gallery.addEventListener('scroll', () => {
+      syncArtwork();
+      scheduleAdvance();
+    }, { passive: true, signal });
+    horizontal.addEventListener('change', () => moveTo(current, 'instant'), { signal });
+    syncArtwork();
+  }
+
   let fsTimer = null;
   document.addEventListener('astro:before-swap', () => {
     if (fsTimer) clearInterval(fsTimer);
@@ -835,25 +870,6 @@ const sections = [
   }, { once: true });
 
   /* Scroll reveal is handled globally in Header.astro */
-
-  /* Stat counters */
-  function animateCount(el) {
-    const target = +el.dataset.target;
-    const dur = 1500;
-    const start = performance.now();
-    function tick(now) {
-      const p = Math.min((now - start) / dur, 1);
-      const eased = 1 - Math.pow(1 - p, 3);
-      el.textContent = Math.floor(eased * target);
-      if (p < 1) requestAnimationFrame(tick);
-      else el.textContent = target;
-    }
-    requestAnimationFrame(tick);
-  }
-  const countObs = new IntersectionObserver((entries) => {
-    entries.forEach((e) => { if (e.isIntersecting) { animateCount(e.target); countObs.unobserve(e.target); } });
-  }, { threshold: 0.5 });
-  $$('.stat-n').forEach((el) => countObs.observe(el));
 
   /* Feature strip: show icons, then roll each tile to its label/value (staggered).
      Loops every 30s — icons reappear, then roll back to the text. */
