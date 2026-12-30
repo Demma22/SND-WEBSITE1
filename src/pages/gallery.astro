@@ -18,20 +18,13 @@ type Entry = {
   width?: number; height?: number; instagram?: string; href?: string;
 };
 const media = new Map<string, Entry>();
+const sketchbookUrls = new Set(library?.pages.map(page => page.url));
 for (const {id, data} of pieces) {
+  if (sketchbookUrls.has(data.cover.src)) continue;
   media.set(data.cover.src, {
     id, url: data.cover.src, date: data.createdAt, width: data.cover.width, height: data.cover.height,
     alt: data.title, instagram: data.instagram,
     href: data.status === 'not-for-sale' ? undefined : `/art/${id}`,
-  });
-}
-// Migrated photos are already included above with their Instagram links.
-for (const page of library?.pages ?? []) {
-  if (page.piece_id || media.has(page.url)) continue;
-  const book = library?.books.find(b => b.id === page.book_id);
-  media.set(page.url, {
-    id: page.id, date: page.created_at, url: page.url, width: page.width, height: page.height,
-    alt: book ? `${book.name}, page ${page.position}` : page.title,
   });
 }
 for (const item of studio) {
@@ -43,7 +36,7 @@ for (const item of inspiration) {
 }
 const entries = [...media.values()].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
 ---
-<BaseLayout title="Gallery — SND" description="Originals, prints, sketchbook pages, photos and videos from the studio.">
+<BaseLayout title="Gallery — SND" description="Originals, prints, photos and videos from the studio.">
   <Header active="Gallery" />
   <main id="main" tabindex="-1">
     <section class="page-hero">
