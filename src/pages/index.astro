@@ -820,6 +820,22 @@ const sections = [
     const hero = gallery.closest('.hero');
     let timer;
     let visible = false;
+    let hintStarted = false;
+    let hint;
+
+    async function hintScroll() {
+      if (hintStarted || reducedMotion.matches) return;
+      hintStarted = true;
+      const image = $('img', slides[0]);
+      try { await image.decode(); } catch { return; }
+      if (!visible || document.hidden || signal.aborted || current !== 0 || reducedMotion.matches) return;
+      const shift = horizontal.matches ? 'translateX(-24px)' : 'translateY(-32px)';
+      hint = image.animate([
+        { transform: 'none', easing: 'ease-in-out' },
+        { transform: shift, offset: 0.45, easing: 'ease-in-out' },
+        { transform: 'none' },
+      ], { delay: 950, duration: 1100 });
+    }
 
     function moveTo(index, behavior) {
       const offset = index * slideStep();
@@ -845,16 +861,23 @@ const sections = [
 
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry.intersectionRatio >= 0.5;
+      if (visible) hintScroll();
+      else hint?.cancel();
       scheduleAdvance();
     }, { threshold: 0.5 });
     observer.observe(gallery);
     signal.addEventListener('abort', () => {
       clearTimeout(timer);
+      hint?.cancel();
       observer.disconnect();
     }, { once: true });
     document.addEventListener('visibilitychange', scheduleAdvance, { signal });
-    reducedMotion.addEventListener('change', scheduleAdvance, { signal });
+    reducedMotion.addEventListener('change', () => {
+      hint?.cancel();
+      scheduleAdvance();
+    }, { signal });
     gallery.addEventListener('scroll', () => {
+      hint?.cancel();
       syncArtwork();
       scheduleAdvance();
     }, { passive: true, signal });
