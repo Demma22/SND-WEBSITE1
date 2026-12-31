@@ -810,6 +810,7 @@ const sections = [
       const index = Math.round(offset / slideStep());
       const slide = slides[index];
       if (!slide || current === index) return;
+      window.sndHeroHintDone = true;
       current = index;
       $('.hero-title').textContent = $('img', slide).alt;
       $('.hero-subtitle').textContent = slide.dataset.caption;
@@ -820,7 +821,7 @@ const sections = [
     const hero = gallery.closest('.hero');
     let timer;
     let visible = false;
-    let browsed = false;
+    // Keep the hint dismissed across ClientRouter visits until a full reload.
     let lastInput = -Infinity;
     let hint;
     let hintTimer;
@@ -828,17 +829,16 @@ const sections = [
     function scheduleHint() {
       clearTimeout(hintTimer);
       hint?.cancel();
-      if (browsed || !visible || document.hidden || reducedMotion.matches || signal.aborted) return;
+      if (window.sndHeroHintDone || !visible || document.hidden || reducedMotion.matches || signal.aborted) return;
       hintTimer = setTimeout(() => {
-        const image = $('img', slides[current]);
+        window.sndHeroHintDone = true;
+        const image = $('img', slides[0]);
         const shift = horizontal.matches ? 'translateX(-24px)' : 'translateY(-32px)';
-        // Hold still between nudges, including while the image loads.
         hint = image.animate([
           { transform: 'none', easing: 'ease-in-out' },
-          { transform: shift, offset: 0.1, easing: 'ease-in-out' },
-          { transform: 'none', offset: 0.22 },
+          { transform: shift, offset: 5 / 11, easing: 'ease-in-out' },
           { transform: 'none' },
-        ], { duration: 5000, iterations: Infinity });
+        ], { duration: 1100 });
       }, 950);
     }
 
@@ -887,7 +887,7 @@ const sections = [
     document.addEventListener('visibilitychange', scheduleAdvance, { signal });
     reducedMotion.addEventListener('change', scheduleAdvance, { signal });
     gallery.addEventListener('scroll', () => {
-      if (performance.now() - lastInput < 1000) browsed = true;
+      if (performance.now() - lastInput < 1000) window.sndHeroHintDone = true;
       syncArtwork();
       scheduleAdvance();
     }, { passive: true, signal });
