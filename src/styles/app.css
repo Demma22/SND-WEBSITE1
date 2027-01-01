@@ -5,6 +5,56 @@
    Brand palette only: #0a0a0a · #ffffff · #343940 · #CFCFD3
    ============================================================ */
 
+/* Skia uses legacy variation coordinates (regular 1, bold 1.95).
+   Map CSS weights explicitly so browsers don't clamp every weight to black. */
+@font-face {
+  font-family: 'SND Skia';
+  src: url('/font/Skia.ttf') format('truetype');
+  font-weight: 400;
+  font-variation-settings: 'wght' 1, 'wdth' 1;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'SND Skia';
+  src: url('/font/Skia.ttf') format('truetype');
+  font-weight: 500;
+  font-variation-settings: 'wght' 1.32, 'wdth' 1;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'SND Skia';
+  src: url('/font/Skia.ttf') format('truetype');
+  font-weight: 600;
+  font-variation-settings: 'wght' 1.63, 'wdth' 1;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'SND Skia';
+  src: url('/font/Skia.ttf') format('truetype');
+  font-weight: 700;
+  font-variation-settings: 'wght' 1.95, 'wdth' 1;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'SND Skia';
+  src: url('/font/Skia.ttf') format('truetype');
+  font-weight: 800;
+  font-variation-settings: 'wght' 2.575, 'wdth' 1;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'SND Skia';
+  src: url('/font/Skia.ttf') format('truetype');
+  font-weight: 900;
+  font-variation-settings: 'wght' 3.2, 'wdth' 1;
+  font-display: swap;
+}
+
 :root {
   /* Brand core */
   --black:    #000000;
@@ -18,7 +68,7 @@
   --gray-600: #343940;   /* brand dark — body / secondary text */
   --gray-900: #343940;   /* brand dark — emphasis */
 
-  --font:     'Skia', 'Inter', 'Helvetica Neue', system-ui, sans-serif;
+  --font:     'SND Skia', 'Skia', 'Inter', 'Helvetica Neue', system-ui, sans-serif;
   --ease:     cubic-bezier(0.4, 0, 0.2, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --maxw:     1240px;
