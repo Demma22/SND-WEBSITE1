@@ -18,9 +18,9 @@ function rank(title, pairs) {
       (pairs
         .map(
           ([name, n]) =>
-            '<div class="rank" style="background:linear-gradient(to right,#e7efe7 ' +
+            '<div class="rank" style="--share:' +
             (100 * n) / peak +
-            '%,transparent 0)"><span>' +
+            '%"><span>' +
             escape(name) +
             '</span><b>' +
             n +
@@ -64,9 +64,9 @@ function bookReport(book) {
       book.pages
         .map(
           (p) =>
-            '<div style="background:rgba(56,145,99,' +
-            (0.05 + (0.4 * p.seconds) / peak) +
-            ')">' +
+            '<div style="--shade:' +
+            Math.round(4 + (36 * p.seconds) / peak) +
+            '%">' +
             photo(p.image) +
             '<b>Page ' +
             p.n +
@@ -116,9 +116,9 @@ async function mapReport(countries, el) {
       .map((place) => {
         const n = totals.get(place.id.toUpperCase()) || 0;
         return (
-          '<path fill="' +
-          (n ? 'rgba(21,103,73,' + (0.28 + (0.72 * n) / peak) + ')' : '#e5e8e4') +
-          '" stroke="white" stroke-width=".4" d="' +
+          '<path style="fill:var(--' + (n ? 'black' : 'gray-100') + ')" fill-opacity="' +
+          (n ? 0.35 + (0.65 * n) / peak : 1) +
+          '" stroke="var(--white)" stroke-width=".4" d="' +
           place.path +
           '"><title>' +
           escape(place.name) +
@@ -136,8 +136,9 @@ function draw(data, previous, first, now, sales) {
   const contacts = links.flatMap(events);
   const countries = counts(visits, (r) => r.country);
   const local = (r) => new Date(Date.parse(r.created_at) + 10800000);
-  const cardsHTML = Object.entries(cards)
-    .map(([label, n]) => {
+  const metrics = (...labels) => '<div class="grid-report cards">' + labels
+    .map((label) => {
+      const n = cards[label];
       const before = previous?.cards[label];
       const delta = before ? Math.round((100 * (n - before)) / before) : 0;
       return box(
@@ -149,15 +150,14 @@ function draw(data, previous, first, now, sales) {
           '</small>',
       );
     })
-    .join('');
+    .join('') + '</div>';
   $('results').innerHTML =
-    '<div class="grid-report cards">' +
-    cardsHTML +
-    '</div>' +
+    metrics('Visitors', 'Page views', 'Artwork views', 'Sketchbook opens') +
     box(
       '<select id="trend-type" aria-label="Chart metric"><option value="visits">Visits</option><option value="views">Page views</option><option value="art">Artwork views</option><option value="opens">Sketchbook opens</option></select><p id="trend-label"></p><div class="trend" id="trend"></div>',
     ) +
     heading('Sketchbook reading') +
+    metrics('Unique readers', 'Returning readers') +
     '<p>Darker pages received more visible time. A spread splits time equally. Completion means every page appeared. Drop-offs show the last page seen before the end.</p>' +
     (books.map(bookReport).join('') || '<p>No opens yet.</p>') +
     heading('Artwork interest') +
@@ -203,6 +203,7 @@ function draw(data, previous, first, now, sales) {
         ),
     ) +
     heading('Shopping and contact') +
+    metrics('Cart additions', 'Removals', 'Likely abandoned carts', 'Left in carts · USD', 'WhatsApp checkouts', 'Checkout value · USD', 'Confirmed sales', 'Sales · USD') +
     '<p>Checkout measures WhatsApp clicks. Confirmed sales are entered separately. Carts with a positive balance after 30 minutes of inactivity are estimates by session.</p>' +
     grid(
       rank(
@@ -222,6 +223,7 @@ function draw(data, previous, first, now, sales) {
         ),
     ) +
     heading('Audience') +
+    metrics('Visits', 'Returning visitors', 'Avg. visible seconds / visit', 'Avg. home scroll %') +
     '<div id="country-map"></div>' +
     grid(
       rank('Countries', countries) +
@@ -235,7 +237,7 @@ function draw(data, previous, first, now, sales) {
         ) +
         rank(
           'Sources',
-          counts(visits, (r) => r.source),
+          counts(visits, (r) => r.source === 'instagram' ? 'Instagram' : r.source === 'tiktok' ? 'TikTok' : r.source),
         ) +
         rank(
           'Busiest days',
@@ -247,6 +249,7 @@ function draw(data, previous, first, now, sales) {
         ),
     ) +
     heading('Engagement') +
+    metrics('Commission form submissions', 'Community signups') +
     grid(
       rank(
         'Sections · clicks',

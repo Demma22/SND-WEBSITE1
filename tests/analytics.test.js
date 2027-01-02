@@ -1,3 +1,4 @@
+import { visitSource } from '../src/lib/source.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseBatch } from '../api/analytics.js';
@@ -60,4 +61,12 @@ test('checkout is separate from a sale and clears abandonment', () => {
   assert.equal(result.cards['Confirmed sales'], 0);
   assert.deepEqual(result.journey, [1, 1, 1, 1, 1]);
   assert.equal(day(Date.parse('2026-12-31T21:00:00Z')), '2027-01-01');
+});
+
+test('Instagram and TikTok tags override missing or conflicting referrers', () => {
+  const landing = (tag) => new URL('https://sndstudio-ug.com/?other=1&ref=' + tag);
+  assert.equal(visitSource(landing('instagram'), ''), 'instagram');
+  assert.equal(visitSource(landing('TikTok'), 'https://l.instagram.com/'), 'tiktok');
+  assert.equal(visitSource(landing('unknown'), 'https://www.google.com/'), 'google');
+  assert.equal(visitSource(landing('unknown'), ''), 'Direct');
 });

@@ -1,3 +1,5 @@
+import { visitSource } from './source.js';
+
 // No identifiers or requests until the visitor opts in.
 let visitor,
   session,
@@ -11,16 +13,8 @@ let visitor,
 const id = () => crypto.randomUUID();
 const choice = 'snd.analytics';
 const clean = (url) => (url?.startsWith('/_astro/') ? url : '');
-function source() {
-  if (!document.referrer) return 'Direct';
-  const host = new URL(document.referrer).hostname;
-  if (host === location.hostname) return 'Internal';
-  return (
-    ['instagram', 'google', 'facebook', 'pinterest', 'youtube', 'bing', 'tiktok'].find((s) =>
-      host.split('.').includes(s),
-    ) || 'Other website'
-  );
-}
+// Keep the landing source through Astro navigation, including while consent is pending.
+const landingSource = visitSource(location, document.referrer);
 function flush() {
   if (!queue.length || !visitor) return;
   const body = JSON.stringify({ visitor, session, rows: queue });
@@ -89,7 +83,7 @@ function enter() {
   start = document.hidden ? 0 : performance.now();
   record('view', {
     ...art,
-    source: source(),
+    source: landingSource,
     device: matchMedia('(pointer:coarse)').matches ? 'Mobile / tablet' : 'Desktop',
   });
   flush();
