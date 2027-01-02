@@ -5,8 +5,9 @@
  */
 
 /** International format, no "+" — wa.me requires it that way. */
-export const WHATSAPP = '256742072661';
-export const ORDER_WHATSAPP = '256780288715';
+export const PHONE = '0780288715';
+export const WHATSAPP = '256' + PHONE.slice(1);
+export const ORDER_WHATSAPP = WHATSAPP;
 export const EMAIL = 'sndstudio.ug@gmail.com';
 
 /** Personal account carries the art and the sketchbook challenge. */

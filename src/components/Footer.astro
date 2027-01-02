@@ -1,4 +1,5 @@
 ---
+import { PHONE, WHATSAPP } from '../lib/site';
 interface Props { homepage?: boolean }
 const { homepage = false } = Astro.props;
 ---
@@ -24,7 +25,7 @@ const { homepage = false } = Astro.props;
     <div class="footer-col" id={homepage ? 'contact' : undefined}>
       <h4>Contact</h4>
       <a href="mailto:sndstudio.ug@gmail.com">sndstudio.ug@gmail.com</a>
-      <a href="tel:+256742072661">+256 742 072 661</a>
+      <a href={`tel:+${WHATSAPP}`}>{PHONE}</a>
       <span class="footer-location">Kampala, Uganda</span>
     </div>
   </div>
