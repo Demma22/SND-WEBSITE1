@@ -1,4 +1,5 @@
 ---
+import Tracking from '../components/Tracking.astro';
 import '../styles/app.css';
 import { ClientRouter } from 'astro:transitions';
 import CurrencyEngine from '../components/CurrencyEngine.astro';
@@ -12,7 +13,7 @@ export interface Props {
 
 const {
   title,
-  description = "SND Studio — A creative studio from Uganda building digital products, brand identities, and physical goods. Think It. Create It.",
+  description = "Explore original paintings, drawings, prints and sketchbooks by Demma Ssendagire at SND Studio in Kampala, Uganda.",
   image = "/brand/SND1.png"
 } = Astro.props;
 
@@ -135,6 +136,7 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site);
   </style>
 </head>
 <body>
+  <Tracking />
   <div id="intro" aria-hidden="true">
     <video src="/brand/snd-logo.mp4" muted playsinline autoplay preload="auto"></video>
   </div>

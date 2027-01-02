@@ -1,4 +1,5 @@
 ---
+import Analytics from '../components/Analytics.astro';
 import BookManager from '../components/BookManager.astro';
 import InstagramIcon from '../components/InstagramIcon.astro';
 /**
@@ -68,12 +69,14 @@ import '../styles/app.css';
         <button type="button" class="tab" data-filter="collections">Collections</button>
         <button type="button" class="tab" data-filter="studio">Inside the Studio</button>
         <button type="button" class="tab" data-filter="inspiration">Inspiration</button>
+        <button type="button" class="tab" data-filter="analytics">Analytics</button>
       </div>
       <button type="button" id="new" class="btn-solid">New piece</button>
     </div>
 
     <p class="msg" id="appMsg" role="status"></p>
     <div id="list" class="list"></div>
+    <Analytics />
     <BookManager />
     {['studio', 'inspiration'].map(section => (
       <section data-uploads={section} hidden>
@@ -471,13 +474,20 @@ import '../styles/app.css';
   };
   function render() {
     const media = filter === 'studio' || filter === 'inspiration' ? filter : null;
+    const analytics = filter === 'analytics';
+    $('#analytics').hidden = !analytics;
     const books = filter === 'books';
     $('#bookManager').hidden = !books;
-    $('#new').hidden = $('#list').hidden = !!media || books;
+    $('#new').hidden = $('#list').hidden = !!media || books || analytics;
     document.querySelectorAll<HTMLElement>('[data-uploads]').forEach(section => {
       section.hidden = section.dataset.uploads !== media;
       if (section.hidden) section.querySelectorAll('video').forEach(video => video.pause());
     });
+    if (analytics) {
+      say('#appMsg','');
+      $('#analytics').dispatchEvent(new CustomEvent('report',{detail:db}));
+      return;
+    }
     if (media) {
       say('#appMsg', '');
       void loadMedia[media]();

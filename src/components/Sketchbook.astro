@@ -41,6 +41,7 @@
     next.onclick = () => reduced.matches ? book?.turnToNextPage() : book?.flipNext();
     dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () => dialog.close();
     dialog.onclose = () => {
+      window.dispatchEvent(new CustomEvent('snd:metric', {detail:{event:'close'}}));
       book = undefined;
       stage.replaceChildren();
     };
@@ -132,9 +133,21 @@
           });
           book = reader;
           const last = root.childElementCount - 1;
+          const read = crypto.randomUUID?.() ?? String(Date.now());
+          const metric = (event:string, pages:number[]) => window.dispatchEvent(new CustomEvent('snd:metric', {
+            detail:{event, read, book:title, pages, total:photos.length,
+              images:pages.map(n=>photos[n-1].getAttribute('src'))}
+          }));
+          metric('open', []);
+          let previous = '';
           function update() {
+            if (!frame.isConnected) return;
             const i = reader.getCurrentPageIndex();
             const spread = reader.getOrientation() === 'landscape';
+            const pages = i < 1 || i > photos.length ? [] : spread && i < photos.length ? [i,i+1] : [i];
+            const key = i + '/' + pages.join();
+            if (key !== previous) metric('spread',pages);
+            previous = key;
             prev.disabled = i === 0;
             next.disabled = i === last;
             counter.textContent = i === 0 ? 'Cover' : i === last ? 'Back cover' :

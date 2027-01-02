@@ -195,6 +195,7 @@ const perks = [
           body: JSON.stringify({ email }),
         });
         if (res.ok) {
+          window.dispatchEvent(new CustomEvent('snd:metric',{detail:{event:'signup'}}));
           form.innerHTML =
             '<p class="community-status">You are on the list. New work comes your way first.</p>';
           return;

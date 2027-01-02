@@ -199,6 +199,15 @@ const soldOut = inShop.filter(({ data }) => data.status === 'sold').map((piece) 
       if (foot) foot.hidden = orderable(items).length === 0;
     }
 
+    function trackCart(event, item, items) {
+      window.dispatchEvent(new CustomEvent('snd:metric',{detail:{event,item,usd:totals(items).usd}}));
+    }
+    document.addEventListener('click', e => {
+      if (!e.target.closest('#cartCheckout')) return;
+      const items = read();
+      for (const item of orderable(items)) trackCart('request',item.title,items);
+      trackCart('checkout',undefined,items);
+    });
     function add(data) {
       const items = read();
       const found = items.find((i) => i.id === data.id);
@@ -210,6 +219,7 @@ const soldOut = inShop.filter(({ data }) => data.status === 'sold').map((piece) 
         items.push({ ...data, qty: 1 });
       }
       write(items);
+      trackCart('add',data.title,items);
       render();
       open(true);
     }
@@ -254,10 +264,13 @@ const soldOut = inShop.filter(({ data }) => data.status === 'sold').map((piece) 
         if (!item) return;
 
         if (e.target.closest('[data-remove]')) {
-          write(items.filter((i) => i.id !== item.id));
+          const remaining = items.filter((i) => i.id !== item.id);
+          write(remaining);
+          trackCart('remove',item.title,remaining);
         } else if (e.target.closest('[data-qty]')) {
           item.qty = Math.max(1, Math.min(99, item.qty + Number(e.target.closest('[data-qty]').dataset.qty)));
           write(items);
+          trackCart('quantity',item.title,items);
         } else return;
         render();
       });

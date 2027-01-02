@@ -118,7 +118,7 @@ const structuredData = {
 
 <main id="main" tabindex="-1">
 
-<article class="piece">
+<article class="piece" data-art-title={title} data-kind={kind} data-status={status}>
 
   <div class="container">
   </div>
@@ -139,7 +139,22 @@ const structuredData = {
           decoding="async"
         />
         {!sellable && <span class="piece-badge">{STATUS_LABELS[status]}</span>}
+        <button type="button" data-expand aria-label="View artwork fullscreen">⤢</button>
       </figure>
+      <dialog id="art-view" aria-label={title}>
+        <form method="dialog"><button aria-label="Close fullscreen">×</button></form>
+        <img alt={title} />
+      </dialog>
+      <script>
+        document.addEventListener('astro:page-load',()=>{
+          const viewer=document.querySelector<HTMLDialogElement>('#art-view');
+          const button=document.querySelector<HTMLButtonElement>('[data-expand]');
+          if (viewer && button) button.onclick=()=>{
+            viewer.querySelector('img')!.src=document.querySelector<HTMLImageElement>('.piece-figure img')!.currentSrc;
+            viewer.showModal();
+          };
+        });
+      </script>
 
       <InstagramLink href={instagram} />
     </div>
@@ -222,6 +237,10 @@ const structuredData = {
   }
 
   /* ── Media ── */
+  #art-view { margin:0; padding:0; border:none; background:#101010; width:100vw; height:100dvh; max-width:none; max-height:none }
+  #art-view img { width:100%; height:100%; object-fit:contain }
+  #art-view button,[data-expand] { position:absolute; right:16px; top:16px; background:white; color:black; border-radius:50%; width:42px; height:42px; font-size:26px; cursor:pointer }
+  [data-expand] { top:auto; bottom:16px }
   .piece-figure {
     position: relative; margin: 0; overflow: hidden;
     border: 1px solid var(--gray-200); border-radius: var(--r);

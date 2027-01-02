@@ -19,7 +19,7 @@ const PRICE_UGX = 30000;
 const initialPrice = formatMoney(PRICE_UGX / UGX_PER_USD, DEFAULT_CURRENCY, rates, { UGX: PRICE_UGX });
 ---
 
-<BaseLayout title="Products — SND">
+<BaseLayout title="Products — SND" description="Shop the Lineless Pocket Notebook and other goods designed by SND Studio in Kampala, Uganda.">
 
 <Header active="Products" />
 
@@ -193,6 +193,7 @@ const initialPrice = formatMoney(PRICE_UGX / UGX_PER_USD, DEFAULT_CURRENCY, rate
     function render() {
       qtyVal.textContent = String(qty);
       priceVal.textContent = totalLabel(qty);   // running total grows with quantity
+      orderBtn.dataset.total = String(UNIT_USD * qty);
       orderBtn.href = orderLink(qty);
     }
 
